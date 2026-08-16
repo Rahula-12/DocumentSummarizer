@@ -1,163 +1,397 @@
 package org.rag.documentsummarizer.home.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import documentsummarizer.feature.generated.resources.Res
 import documentsummarizer.feature.generated.resources.ic_app_logo
-import documentsummarizer.feature.generated.resources.ic_chevron_left
 import documentsummarizer.feature.generated.resources.ic_chevron_right
+import documentsummarizer.feature.generated.resources.ic_tab_docs
+import documentsummarizer.feature.generated.resources.ic_tab_home
+import documentsummarizer.feature.generated.resources.ic_tab_models
+import documentsummarizer.feature.generated.resources.ic_tab_search
 import documentsummarizer.feature.generated.resources.ic_upload
 import org.jetbrains.compose.resources.painterResource
+import theme.Background
+import theme.Border
 import theme.Lavender
 import theme.LavenderLight
-import theme.PurpleBright
 import theme.PurplePrimary
-import theme.PurpleSoft
+import theme.TextPrimary
+import theme.TextSecondary
+
+// ── Gradient colours ────────────────────────────────────────────────────────
+
+private val GradientStart = Color(0xFF2A1F72)
+private val GradientMid   = Color(0xFF5B3DBE)
+private val GradientEnd   = Color(0xFF9B6FD4)
+
+// ── Dummy data ───────────────────────────────────────────────────────────────
+
+private data class RecentDoc(
+    val name: String,
+    val size: String,
+    val type: String,
+    val ago: String,
+    val typeColor: Color,
+    val bgColor: Color,
+)
+
+private val recentDocs = listOf(
+    RecentDoc("System Design Interview.pdf", "3.2 MB", "PDF", "2 days ago",  Color(0xFFE05252), Color(0xFFFFF0F0)),
+    RecentDoc("Architecture Notes.docx",     "1.1 MB", "DOCX", "5 days ago", Color(0xFF5252E0), Color(0xFFF0F0FF)),
+    RecentDoc("Meeting Transcript.txt",      "84 KB",  "TXT",  "1 week ago", Color(0xFF52A0E0), Color(0xFFF0F8FF)),
+    RecentDoc("Research Paper — RAG.pdf",    "5.7 MB", "PDF",  "2 weeks ago",Color(0xFFE05252), Color(0xFFFFF0F0)),
+)
+
+// ── Composables ──────────────────────────────────────────────────────────────
 
 @Preview
 @Composable
-fun MainScreen(modifier: Modifier= Modifier) {
+fun MainScreen(modifier: Modifier = Modifier) {
+    var selectedTab by remember { mutableIntStateOf(0) }
 
-    Column(
-        modifier = modifier.fillMaxSize()
-    ) {
+    Scaffold(
+        containerColor = Background,
+        bottomBar = {
+            MainBottomBar(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it },
+            )
+        }
+    ) { innerPadding ->
         Column(
-            modifier=modifier.fillMaxWidth().heightIn(min = 0.dp,max=500.dp).drawBehind {
+            modifier = modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // ── Header with gradient + wave ──────────────────────────────
+            MainHeader()
 
-                // Purple background
+            // ── Recent documents ─────────────────────────────────────────
+            Spacer(Modifier.height(8.dp))
+            RecentDocumentsSection()
+        }
+    }
+}
+
+@Composable
+private fun MainHeader() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .drawBehind {
+                // Full gradient fill
                 drawRect(
-                    color = PurpleBright
-                )
-
-                // White curved bottom
-                val curveHeight = (size.height/50.0).dp.toPx()
-
-                val path = Path().apply {
-                    moveTo(0f, size.height - curveHeight)
-
-                    quadraticTo(
-                        size.width / 2f,
-                        size.height - curveHeight * 2f,
-                        size.width,
-                        size.height - curveHeight
+                    brush = Brush.linearGradient(
+                        colors = listOf(GradientStart, GradientMid, GradientEnd),
+                        start = Offset(0f, 0f),
+                        end   = Offset(size.width, size.height)
                     )
-
+                )
+                // White wave at the bottom
+                val waveH = size.height * 0.10f
+                val path = Path().apply {
+                    moveTo(0f, size.height - waveH)
+                    cubicTo(
+                        size.width * 0.25f, size.height,
+                        size.width * 0.75f, size.height - waveH * 1.8f,
+                        size.width,         size.height - waveH
+                    )
                     lineTo(size.width, size.height)
                     lineTo(0f, size.height)
                     close()
                 }
-
-                drawPath(
-                    path = path,
-                    color = Color.White
-                )
+                drawPath(path = path, color = Background)
             }
-                .padding(
-                    top = 10.dp,
-                    bottom = 30.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceAround
-        ) {
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 36.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            // App logo + name row
             Row(
-                modifier = modifier.fillMaxWidth().wrapContentHeight().padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically
-            ){
-               Image(
-                   painter = painterResource(Res.drawable.ic_app_logo),
-                   contentDescription = "App Logo",
-                   modifier=modifier.size(50.dp)
-                       .padding(8.dp)
-                       .background(LavenderLight,RoundedCornerShape(8.dp))
-                       .padding(5.dp)
-//                       .background(PurplePrimary)
-               )
-                Column {
-                    Text("DocMind",modifier=modifier.padding(top=5.dp), fontWeight = FontWeight.Bold, fontSize = TextUnit(20f,
-                        TextUnitType.Sp))
-                    Text("Chat with your documents")
-                }
-
-            }
-
-            Row(
-                modifier = modifier.fillMaxWidth(0.75f).wrapContentHeight().drawBehind {
-                    val strokeWidth = 2.dp.toPx()
-                    drawRoundRect(
-                        color = Color(0xFFB8AFF5),
-                        style = Stroke(
-                            width = strokeWidth,
-                            pathEffect = PathEffect.dashPathEffect(
-                                floatArrayOf(
-                                    8.dp.toPx(),   // dash length
-                                    6.dp.toPx()    // gap
-                                )
-                            )
-                        ),
-                        cornerRadius = CornerRadius(20.dp.toPx())
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.ic_app_logo),
+                        contentDescription = "App logo",
+                        modifier = Modifier.size(28.dp)
                     )
-                },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ){
-                Image(
-                    painter = painterResource(Res.drawable.ic_upload),
-                    contentDescription = "Upload Logo",
-                    modifier=modifier.size(50.dp)
-                        .padding(8.dp)
-                        .background(LavenderLight,RoundedCornerShape(8.dp))
-                        .padding(5.dp)
-//                       .background(PurplePrimary)
-                )
-                Column {
-                    Text("Open a Document")
-                    Text("PDF,DOCX,TXT - upto 50 MB")
                 }
-                Image(
-                    painter = painterResource(Res.drawable.ic_chevron_right),
-                    contentDescription = "Upload Logo",
-                    modifier=modifier.size(50.dp)
-                        .padding(8.dp)
-                        .background(LavenderLight,RoundedCornerShape(8.dp))
-                        .padding(5.dp)
-//                       .background(PurplePrimary)
+                Column {
+                    Text(
+                        text = "DocMind",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Chat with your documents",
+                        color = Color.White.copy(alpha = 0.80f),
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            // Dashed upload card
+            OpenDocumentCard()
+        }
+    }
+}
+
+@Composable
+private fun OpenDocumentCard() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val stroke = 2.dp.toPx()
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.55f),
+                    style = Stroke(
+                        width = stroke,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(10.dp.toPx(), 7.dp.toPx())
+                        )
+                    ),
+                    cornerRadius = CornerRadius(16.dp.toPx())
+                )
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.20f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(Res.drawable.ic_upload),
+                contentDescription = "Upload",
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Open a document",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "PDF, DOCX, TXT — up to 50 MB",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp
+            )
+        }
+        Image(
+            painter = painterResource(Res.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun RecentDocumentsSection() {
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "RECENT DOCUMENTS",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp
+            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Lavender),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "${recentDocs.size}",
+                    color = PurplePrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
+
+        Spacer(Modifier.height(12.dp))
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            items(recentDocs) { doc ->
+                DocumentRow(doc = doc, highlighted = doc == recentDocs.first())
+            }
+        }
     }
+}
 
+@Composable
+private fun DocumentRow(doc: RecentDoc, highlighted: Boolean) {
+    val bg = if (highlighted) Lavender else Color.Transparent
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // File type icon box
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(doc.bgColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = doc.type.take(3),
+                color = doc.typeColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = doc.name,
+                color = TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = doc.size, color = TextSecondary, fontSize = 12.sp)
+                TypeChip(label = doc.type)
+                Text(text = doc.ago, color = TextSecondary, fontSize = 12.sp)
+            }
+        }
+        Image(
+            painter = painterResource(Res.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+    if (!highlighted) {
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 76.dp),
+            color = Border,
+            thickness = 0.5.dp
+        )
+    }
+}
 
+@Composable
+private fun TypeChip(label: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Lavender)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(text = label, color = PurplePrimary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MainBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+    val tabs = listOf(
+        Pair("Home",   Res.drawable.ic_tab_home),
+        Pair("Docs",   Res.drawable.ic_tab_docs),
+        Pair("Search", Res.drawable.ic_tab_search),
+        Pair("Models", Res.drawable.ic_tab_models),
+    )
+    NavigationBar(
+        containerColor = Color.White,
+        tonalElevation = 0.dp
+    ) {
+        tabs.forEachIndexed { index, (label, icon) ->
+            NavigationBarItem(
+                selected = selectedTab == index,
+                onClick  = { onTabSelected(index) },
+                icon = {
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = label,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                label = {
+                    Text(text = label, fontSize = 11.sp)
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor   = PurplePrimary,
+                    selectedTextColor   = PurplePrimary,
+                    unselectedIconColor = TextSecondary,
+                    unselectedTextColor = TextSecondary,
+                    indicatorColor      = Color.Transparent
+                )
+            )
+        }
+    }
 }
