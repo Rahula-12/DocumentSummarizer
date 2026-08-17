@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.androidLint)
+    alias(libs.plugins.sqldelight)
+    alias(libs.plugins.kotlinx.serialization)
 }
 
 kotlin {
@@ -37,13 +39,44 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
-                // Add KMP dependencies here
+
+                // ── On-device LLM inference (Llamatik / llama.cpp) ──────────────
+                // Provides LlamaBridge.initGenerateModel, .generate, .embed, etc.
+                implementation(libs.llamatik.library)
+
+                // ── Local persistence (SQLDelight) ───────────────────────────────
+                // Shared runtime + coroutine Flow extensions
+                implementation(libs.sqldelight.runtime)
+                implementation(libs.sqldelight.coroutines)
+                // Type adapters for primitive columns (e.g. FloatArray for embeddings)
+                implementation(libs.sqldelight.primitive.adapters)
+
+                // ── Serialization (kotlinx.serialization) ────────────────────────
+                // Used for JSON marshalling of document metadata / embeddings
+                implementation(libs.kotlinx.serialization.json)
+
+                // ── Coroutines ────────────────────────────────────────────────────
+                implementation(libs.kotlinx.coroutines.core)
             }
         }
 
         commonTest {
             dependencies {
                 implementation(libs.kotlin.test)
+            }
+        }
+
+        androidMain {
+            dependencies {
+                // Android-specific SQLDelight driver (uses Android SQLite)
+                implementation(libs.sqldelight.android.driver)
+            }
+        }
+
+        getByName("jvmMain") {
+            dependencies {
+                // Desktop (JVM) SQLDelight driver (uses bundled sqlite-jdbc)
+                implementation(libs.sqldelight.jvm.driver)
             }
         }
 
@@ -56,4 +89,15 @@ kotlin {
         }
     }
 
+}
+
+// ── SQLDelight database configuration ────────────────────────────────────────
+sqldelight {
+    databases {
+        create("AppDatabase") {
+            packageName.set("com.rag.core.db")
+            // .sq schema files go in:
+            //   core/src/commonMain/sqldelight/com/rag/core/db/
+        }
+    }
 }
