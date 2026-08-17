@@ -2,6 +2,7 @@ package org.rag.documentsummarizer.home.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,17 +91,10 @@ private val recentDocs = listOf(
 
 @Preview
 @Composable
-fun MainScreen(modifier: Modifier = Modifier) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+fun MainScreen(modifier: Modifier = Modifier,onSettingsClicked:()->Unit={},onDocClicked:()->Unit={}) {
 
     Scaffold(
-        containerColor = Background,
-        bottomBar = {
-            MainBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it },
-            )
-        }
+        containerColor = Background
     ) { innerPadding ->
         Column(
             modifier = modifier
@@ -108,17 +102,19 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 .padding(innerPadding)
         ) {
             // ── Header with gradient + wave ──────────────────────────────
-            MainHeader()
+            MainHeader(onSettingsClicked)
 
             // ── Recent documents ─────────────────────────────────────────
             Spacer(Modifier.height(8.dp))
-            RecentDocumentsSection()
+            RecentDocumentsSection{
+                onDocClicked()
+            }
         }
     }
 }
 
 @Composable
-private fun MainHeader() {
+private fun MainHeader(onSettingsClicked:()->Unit={}) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -153,34 +149,48 @@ private fun MainHeader() {
             // App logo + name row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.20f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Image(
-                        painter = painterResource(Res.drawable.ic_app_logo),
-                        contentDescription = "App logo",
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.20f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(Res.drawable.ic_app_logo),
+                            contentDescription = "App logo",
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "DocMind",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Chat with your documents",
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 13.sp
+                        )
+                    }
                 }
-                Column {
-                    Text(
-                        text = "DocMind",
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Chat with your documents",
-                        color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 13.sp
-                    )
-                }
+                Text(
+                    text="Settings",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        onSettingsClicked()
+                    }
+                )
             }
 
             // Dashed upload card
@@ -246,7 +256,7 @@ private fun OpenDocumentCard() {
 }
 
 @Composable
-private fun RecentDocumentsSection() {
+private fun RecentDocumentsSection(onDocClicked:()->Unit={}) {
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -280,17 +290,22 @@ private fun RecentDocumentsSection() {
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             items(recentDocs) { doc ->
-                DocumentRow(doc = doc, highlighted = doc == recentDocs.first())
+                DocumentRow(doc = doc, highlighted = doc == recentDocs.first()){
+                    onDocClicked()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DocumentRow(doc: RecentDoc, highlighted: Boolean) {
+private fun DocumentRow(doc: RecentDoc, highlighted: Boolean,onDocClicked: () -> Unit={}) {
     val bg = if (highlighted) Lavender else Color.Transparent
     Row(
         modifier = Modifier
+            .clickable{
+                onDocClicked()
+            }
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
@@ -362,9 +377,9 @@ private fun TypeChip(label: String) {
 private fun MainBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val tabs = listOf(
         Pair("Home",   Res.drawable.ic_tab_home),
-        Pair("Docs",   Res.drawable.ic_tab_docs),
-        Pair("Search", Res.drawable.ic_tab_search),
-        Pair("Models", Res.drawable.ic_tab_models),
+//        Pair("Docs",   Res.drawable.ic_tab_docs),
+//        Pair("Search", Res.drawable.ic_tab_search),
+        Pair("Settings", Res.drawable.ic_tab_models),
     )
     NavigationBar(
         containerColor = Color.White,

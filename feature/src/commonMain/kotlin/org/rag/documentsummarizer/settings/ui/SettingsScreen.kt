@@ -2,6 +2,7 @@ package org.rag.documentsummarizer.settings.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +55,6 @@ import theme.Background
 import theme.Border
 import theme.Lavender
 import theme.PurplePrimary
-import theme.PurpleSoft
 import theme.Surface
 import theme.TextPrimary
 import theme.TextSecondary
@@ -69,13 +69,13 @@ private val GreenIcon         = Color(0xFF3DB87A)
 
 @Preview
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
     var temperature  by remember { mutableFloatStateOf(0.3f) }
     var maxTokens    by remember { mutableStateOf("2048") }
 
     Scaffold(
         containerColor = Background,
-        topBar         = { SettingsTopBar() }
+        topBar         = { SettingsTopBar(onBackPressed) }
     ) { innerPadding ->
         Column(
             modifier = modifier
@@ -113,7 +113,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 // ── Top bar ───────────────────────────────────────────────────────────────────
 
 @Composable
-private fun SettingsTopBar() {
+private fun SettingsTopBar(onBackPressed: () -> Unit={}) {
     Column {
         Row(
             modifier = Modifier
@@ -126,7 +126,9 @@ private fun SettingsTopBar() {
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Background),
+                    .background(Background).clickable{
+                        onBackPressed()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Image(

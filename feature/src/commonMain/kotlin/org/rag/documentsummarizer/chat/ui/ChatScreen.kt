@@ -2,6 +2,7 @@ package org.rag.documentsummarizer.chat.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,12 +90,12 @@ private val suggestionChips = listOf("Summarize this doc", "Key takeaways", "Exp
 
 @Preview
 @Composable
-fun ChatScreen(modifier: Modifier = Modifier) {
+fun ChatScreen(modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
     val listState = rememberLazyListState()
 
     Scaffold(
         containerColor = Background,
-        topBar = { ChatTopBar() },
+        topBar = { ChatTopBar(onBackPressed) },
         bottomBar = { ChatInputBar() }
     ) { innerPadding ->
         Column(
@@ -131,7 +132,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 // ── Top bar ──────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ChatTopBar() {
+private fun ChatTopBar(onBackPressed: () -> Unit={}) {
     Column {
         Row(
             modifier = Modifier
@@ -144,6 +145,9 @@ private fun ChatTopBar() {
             Box(
                 modifier = Modifier
                     .size(36.dp)
+                    .clickable{
+                        onBackPressed()
+                    }
                     .clip(CircleShape)
                     .background(LavenderLight),
                 contentAlignment = Alignment.Center
