@@ -46,6 +46,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            // Required for rememberLauncherForActivityResult in FilePicker
+            implementation(libs.androidx.activity.compose)
         }
 
         commonTest.dependencies {

@@ -114,7 +114,10 @@ fun MainScreen(modifier: Modifier = Modifier,onSettingsClicked:()->Unit={},onDoc
 }
 
 @Composable
-private fun MainHeader(onSettingsClicked:()->Unit={}) {
+private fun MainHeader(onSettingsClicked: () -> Unit = {}) {
+    val filePicker = rememberFilePicker { path ->
+        println("MainScreen: file picked → $path")
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,16 +197,17 @@ private fun MainHeader(onSettingsClicked:()->Unit={}) {
             }
 
             // Dashed upload card
-            OpenDocumentCard()
+            OpenDocumentCard(onClick = { filePicker.launch() })
         }
     }
 }
 
 @Composable
-private fun OpenDocumentCard() {
+private fun OpenDocumentCard(onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onClick() }
             .drawBehind {
                 val stroke = 2.dp.toPx()
                 drawRoundRect(
