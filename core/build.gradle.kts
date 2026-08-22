@@ -11,12 +11,10 @@ kotlin {
     // Target declarations - add or remove as needed below. These define
     // which platforms this KMP module supports.
     // See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
-    android {
+    androidLibrary {
         namespace = "com.rag.core"
-        compileSdk {
-            version = release(37)
-        }
-        minSdk = 24
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
 
         withHostTestBuilder {
         }
@@ -73,7 +71,7 @@ kotlin {
             }
         }
 
-        getByName("jvmMain") {
+        jvmMain {
             dependencies {
                 // Desktop (JVM) SQLDelight driver (uses bundled sqlite-jdbc)
                 implementation(libs.sqldelight.jvm.driver)
