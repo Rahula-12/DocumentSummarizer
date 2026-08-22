@@ -51,6 +51,7 @@ import documentsummarizer.feature.generated.resources.ic_model_sun
 import documentsummarizer.feature.generated.resources.ic_temperature
 import documentsummarizer.feature.generated.resources.ic_trash
 import org.jetbrains.compose.resources.painterResource
+import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
 import theme.Border
 import theme.Lavender
@@ -119,7 +120,7 @@ private fun SettingsTopBar(onBackPressed: () -> Unit={}) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Surface)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(start = 16.dp, end=16.dp, bottom = 14.dp,top= topBarPaddingTop),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(

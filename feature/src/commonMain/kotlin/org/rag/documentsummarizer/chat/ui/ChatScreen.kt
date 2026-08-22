@@ -46,6 +46,7 @@ import documentsummarizer.feature.generated.resources.ic_document
 import documentsummarizer.feature.generated.resources.ic_more_horizontal
 import documentsummarizer.feature.generated.resources.ic_send
 import org.jetbrains.compose.resources.painterResource
+import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
 import theme.Border
 import theme.Lavender
@@ -138,7 +139,7 @@ private fun ChatTopBar(onBackPressed: () -> Unit={}) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Surface)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(start = 8.dp, end=8.dp, bottom = 10.dp,top= topBarPaddingTop),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Back button

@@ -55,6 +55,7 @@ import documentsummarizer.feature.generated.resources.ic_tab_models
 import documentsummarizer.feature.generated.resources.ic_tab_search
 import documentsummarizer.feature.generated.resources.ic_upload
 import org.jetbrains.compose.resources.painterResource
+import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
 import theme.Border
 import theme.Lavender
@@ -94,15 +95,18 @@ private val recentDocs = listOf(
 fun MainScreen(modifier: Modifier = Modifier,onSettingsClicked:()->Unit={},onDocClicked:()->Unit={}) {
 
     Scaffold(
-        containerColor = Background
+        containerColor = Background,
+        topBar = {
+            // ── Header with gradient + wave ──────────────────────────────
+            MainHeader(onSettingsClicked)
+        }
     ) { innerPadding ->
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // ── Header with gradient + wave ──────────────────────────────
-            MainHeader(onSettingsClicked)
+
 
             // ── Recent documents ─────────────────────────────────────────
             Spacer(Modifier.height(8.dp))
@@ -146,7 +150,7 @@ private fun MainHeader(onSettingsClicked: () -> Unit = {}) {
                 }
                 drawPath(path = path, color = Background)
             }
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 36.dp)
+            .padding(start = 20.dp, end = 20.dp, top = topBarPaddingTop, bottom = 36.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             // App logo + name row
