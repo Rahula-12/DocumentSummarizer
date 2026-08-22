@@ -1,0 +1,20 @@
+CREATE TABLE message (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    documentId  TEXT NOT NULL,
+    role        TEXT NOT NULL,                -- 'user' | 'bot'
+    content     TEXT NOT NULL,
+    createdAt   INTEGER NOT NULL,
+    FOREIGN KEY(documentId) REFERENCES document(id) ON DELETE CASCADE
+);
+
+CREATE INDEX message_doc_idx ON message(documentId);
+
+insertMessage:
+INSERT INTO message(documentId, role, content, createdAt)
+VALUES (?, ?, ?, ?);
+
+selectMessagesForDocument:
+SELECT * FROM message WHERE documentId = ? ORDER BY createdAt ASC;
+
+deleteMessagesForDocument:
+DELETE FROM message WHERE documentId = ?;

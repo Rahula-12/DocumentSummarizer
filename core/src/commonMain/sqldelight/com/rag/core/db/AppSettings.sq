@@ -1,0 +1,11 @@
+CREATE TABLE app_settings (
+    id                 INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+    selectedModelPath  TEXT                              -- absolute path to .gguf
+);
+INSERT OR IGNORE INTO app_settings(id, selectedModelPath) VALUES (0, NULL);
+
+selectModelPath:
+SELECT selectedModelPath FROM app_settings WHERE id = 0;
+
+updateModelPath:
+UPDATE app_settings SET selectedModelPath = ? WHERE id = 0;

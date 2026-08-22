@@ -1,0 +1,25 @@
+CREATE TABLE document (
+    id           TEXT NOT NULL PRIMARY KEY,   -- UUID or content-URI hash
+    name         TEXT NOT NULL,
+    path         TEXT NOT NULL,               -- content:// uri (Android) or absolute path (Desktop)
+    type         TEXT NOT NULL,               -- PDF / DOCX / TXT
+    sizeBytes    INTEGER NOT NULL,
+    pageCount    INTEGER,
+    createdAt    INTEGER NOT NULL             -- epoch millis
+);
+
+insertDocument:
+INSERT OR REPLACE INTO document(id, name, path, type, sizeBytes, pageCount, createdAt)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectAllDocuments:
+SELECT * FROM document ORDER BY createdAt DESC;
+
+selectDocumentById:
+SELECT * FROM document WHERE id = ?;
+
+deleteDocument:
+DELETE FROM document WHERE id = ?;
+
+deleteAllDocuments:
+DELETE FROM document;
