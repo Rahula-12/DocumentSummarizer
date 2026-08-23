@@ -13,6 +13,7 @@ kotlin {
 dependencies {
 
     implementation(project(":feature"))
+    implementation(project(":core"))
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.compose.uiToolingPreview)

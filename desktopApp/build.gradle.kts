@@ -9,6 +9,7 @@ plugins {
 dependencies {
 
     implementation(project(":feature"))
+    implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
 
