@@ -55,6 +55,8 @@ kotlin {
 
                 // ── Coroutines ────────────────────────────────────────────────────
                 implementation(libs.kotlinx.coroutines.core)
+
+                implementation("com.llamatik:library:1.7.0")
             }
         }
 
