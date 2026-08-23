@@ -4,6 +4,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -32,8 +33,9 @@ class ChatRepository(private val db: AppDatabase) {
 }
 
 class SettingsRepository(private val db: AppDatabase) {
-    suspend fun getModelPath(): String? =withContext(Dispatchers.IO) {
-        db.appSettingsQueries.selectModelPath().executeAsOne().selectedModelPath
+     fun getModelPath(): Flow<String?> {
+        return db.appSettingsQueries.selectModelSettings().asFlow().map { it.executeAsOne().selectedModelPath }.flowOn(
+            Dispatchers.IO)
     }
 //            .asFlow().mapToOneOrNull(Dispatchers.IO)
 
@@ -41,5 +43,13 @@ class SettingsRepository(private val db: AppDatabase) {
 
     suspend fun setSelectedModel(modelPath: String) = withContext(Dispatchers.IO) {
         db.appSettingsQueries.updateModelPath(modelPath)
+    }
+
+    suspend fun updateTemperature (temperature: Double) = withContext(Dispatchers.IO){
+        db.appSettingsQueries.updateTemperature(temperature)
+    }
+
+    suspend fun updateMaximumTokens(maxTokens:Long)=withContext(Dispatchers.IO) {
+        db.appSettingsQueries.updateMaximumTokens(maxTokens)
     }
 }
