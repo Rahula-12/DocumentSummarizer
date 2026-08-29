@@ -86,3 +86,5 @@ actual class TextExtractor {
         return maxOf(1, text.length / 3000)
     }
 }
+
+actual fun createTextExtractor(): TextExtractor = TextExtractor()

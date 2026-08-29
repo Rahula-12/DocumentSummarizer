@@ -21,6 +21,39 @@ class DocumentRepository(private val db: AppDatabase) {
     }
 }
 
+class ChunkRepository(private val db: AppDatabase) {
+
+    fun observeChunks(documentId: String): Flow<List<Document_chunk>> =
+        db.documentChunkQueries.selectChunksByDocument(documentId)
+            .asFlow().mapToList(Dispatchers.IO)
+
+    suspend fun addChunk(chunk: Document_chunk) = withContext(Dispatchers.IO) {
+        db.documentChunkQueries.insertChunk(
+            chunk.id, chunk.documentId, chunk.chunkIndex,
+            chunk.text, chunk.embedding, chunk.startCharIdx,
+            chunk.endCharIdx, chunk.estimatedTokens, chunk.createdAt
+        )
+    }
+
+    suspend fun addChunks(chunks: List<Document_chunk>) = withContext(Dispatchers.IO) {
+        chunks.forEach { c ->
+            db.documentChunkQueries.insertChunk(
+                c.id, c.documentId, c.chunkIndex,
+                c.text, c.embedding, c.startCharIdx,
+                c.endCharIdx, c.estimatedTokens, c.createdAt
+            )
+        }
+    }
+
+    suspend fun deleteChunksForDocument(documentId: String) = withContext(Dispatchers.IO) {
+        db.documentChunkQueries.deleteChunksForDocument(documentId)
+    }
+
+    suspend fun deleteAllChunks() = withContext(Dispatchers.IO) {
+        db.documentChunkQueries.deleteAllChunks()
+    }
+}
+
 class ChatRepository(private val db: AppDatabase) {
     fun observeMessages(documentId: String): Flow<List<Message>> =
         db.messageQueries.selectMessagesForDocument(documentId)
@@ -67,5 +100,6 @@ class SettingsRepository(private val db: AppDatabase) {
 
     suspend fun clearDocumentCache() = withContext(Dispatchers.IO) {
         db.documentQueries.deleteAllDocuments()
+        db.documentChunkQueries.deleteAllChunks()
     }
 }

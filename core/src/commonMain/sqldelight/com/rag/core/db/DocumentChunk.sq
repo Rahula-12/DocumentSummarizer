@@ -1,0 +1,30 @@
+CREATE TABLE document_chunk (
+    id            TEXT NOT NULL PRIMARY KEY,   -- UUID
+    documentId    TEXT NOT NULL,               -- FK to document
+    chunkIndex    INTEGER NOT NULL,
+    text          TEXT NOT NULL,
+    embedding     BLOB,                        -- FloatArray via primitive adapter
+    startCharIdx  INTEGER NOT NULL,
+    endCharIdx    INTEGER NOT NULL,
+    estimatedTokens INTEGER NOT NULL,
+    createdAt     INTEGER NOT NULL,            -- epoch millis
+    FOREIGN KEY(documentId) REFERENCES document(id) ON DELETE CASCADE
+);
+
+CREATE INDEX document_chunk_doc_idx ON document_chunk(documentId);
+
+insertChunk:
+INSERT OR REPLACE INTO document_chunk(id, documentId, chunkIndex, text, embedding, startCharIdx, endCharIdx, estimatedTokens, createdAt)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectChunksByDocument:
+SELECT * FROM document_chunk WHERE documentId = ? ORDER BY chunkIndex ASC;
+
+selectChunkById:
+SELECT * FROM document_chunk WHERE id = ?;
+
+deleteChunksForDocument:
+DELETE FROM document_chunk WHERE documentId = ?;
+
+deleteAllChunks:
+DELETE FROM document_chunk;

@@ -38,6 +38,11 @@ expect class TextExtractor {
 }
 
 /**
+ * Creates a platform-specific [TextExtractor] instance.
+ */
+expect fun createTextExtractor(): TextExtractor
+
+/**
  * Exception thrown when text extraction fails.
  */
 class ExtractionException(message: String, cause: Throwable? = null) : Exception(message, cause)
