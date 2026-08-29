@@ -27,6 +27,10 @@ class ChunkRepository(private val db: AppDatabase) {
         db.documentChunkQueries.selectChunksByDocument(documentId)
             .asFlow().mapToList(Dispatchers.IO)
 
+    fun observeChunksAll(): Flow<List<Document_chunk>> =
+        db.documentChunkQueries.selectAllChunks()
+            .asFlow().mapToList(Dispatchers.IO)
+
     suspend fun addChunk(chunk: Document_chunk) = withContext(Dispatchers.IO) {
         db.documentChunkQueries.insertChunk(
             chunk.id, chunk.documentId, chunk.chunkIndex,

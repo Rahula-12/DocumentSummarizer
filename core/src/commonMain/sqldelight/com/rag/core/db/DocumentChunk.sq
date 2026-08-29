@@ -28,3 +28,6 @@ DELETE FROM document_chunk WHERE documentId = ?;
 
 deleteAllChunks:
 DELETE FROM document_chunk;
+
+selectAllChunks:
+SELECT * FROM document_chunk ORDER BY createdAt DESC;
