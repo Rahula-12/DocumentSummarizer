@@ -72,6 +72,9 @@ kotlin {
             dependencies {
                 // Android-specific SQLDelight driver (uses Android SQLite)
                 implementation(libs.sqldelight.android.driver)
+                // Text extraction — PDF (PDFBox) / DOCX (POI)
+                implementation(libs.pdfbox)
+                implementation(libs.poi)
             }
         }
 
@@ -79,6 +82,9 @@ kotlin {
             dependencies {
                 // Desktop (JVM) SQLDelight driver (uses bundled sqlite-jdbc)
                 implementation(libs.sqldelight.jvm.driver)
+                // Text extraction — PDF (PDFBox) / DOCX (POI)
+                implementation(libs.pdfbox)
+                implementation(libs.poi)
             }
         }
 

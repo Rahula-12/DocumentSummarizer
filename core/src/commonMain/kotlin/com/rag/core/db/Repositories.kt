@@ -61,7 +61,7 @@ class SettingsRepository(private val db: AppDatabase) {
     }
 
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
-        db.documentQueries.deleteAllDocuments()
+        clearDocumentCache()
         db.messageQueries.deleteAllMessages()
     }
 
