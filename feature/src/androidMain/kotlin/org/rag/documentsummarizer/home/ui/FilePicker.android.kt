@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.rag.core.db.Document
+import java.util.UUID
 
 /** Resolve a content:// URI to a display-friendly absolute path string. */
 private fun resolveDisplayPath(context: Context, uri: Uri): String {
@@ -23,8 +25,18 @@ private fun resolveDisplayPath(context: Context, uri: Uri): String {
     return displayName?.let { "$uri  ($it)" } ?: uri.toString()
 }
 
+/** Extract just the display name from a content:// URI. */
+private fun getFileName(context: Context, uri: Uri): String? {
+    return context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        if (it.moveToFirst()) {
+            val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (nameIndex >= 0) it.getString(nameIndex) else null
+        } else null
+    }
+}
+
 @Composable
-actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerLauncher {
+actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLauncher {
     val context = LocalContext.current
 
     val launcher = rememberLauncherForActivityResult(
@@ -32,8 +44,26 @@ actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerL
     ) { uri: Uri? ->
         uri?.let {
             val path = resolveDisplayPath(context, it)
+            val fileName = getFileName(context, it) ?: it.lastPathSegment ?: "unknown"
             println("FilePicker: selected file → $path")
-            onFilePicked(path)
+            val fileType = when {
+                fileName.lowercase().endsWith(".pdf") -> "PDF"
+                fileName.lowercase().endsWith(".docx") -> "DOCX"
+                fileName.lowercase().endsWith(".txt") -> "TXT"
+                else -> "UNKNOWN"
+            }
+            val fileSize = getFileSize(context, it) ?: 0L
+            
+            val document = Document(
+                id = UUID.randomUUID().toString(),
+                name = fileName,
+                path = path,
+                type = fileType,
+                sizeBytes = fileSize,
+                pageCount = null,
+                createdAt = System.currentTimeMillis()
+            )
+            onFilePicked(document)
         }
     }
 
@@ -49,6 +79,20 @@ actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerL
                 )
             }
         )
+    }
+}
+
+private fun getFileSize(context: Context, uri: Uri): Long? {
+    return try {
+        val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIndex >= 0) it.getLong(sizeIndex) else null
+            } else null
+        }
+    } catch (e: Exception) {
+        null
     }
 }
 

@@ -3,22 +3,23 @@ package org.rag.documentsummarizer.home.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.rag.core.db.Document
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
 
 @Composable
-actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerLauncher {
+actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLauncher {
     val scope = rememberCoroutineScope()
 
     return remember {
         FilePickerLauncher(
             onLaunch = {
-                // Swing must be invoked on the EDT; coroutine bridges that for us.
                 scope.launch(Dispatchers.Main) {
                     val chooser = JFileChooser().apply {
                         dialogTitle = "Open a document"
@@ -32,15 +33,34 @@ actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerL
                     }
 
                     val result = withContext(Dispatchers.Main) {
-                        // showOpenDialog blocks until the user dismisses the dialog.
                         chooser.showOpenDialog(null)
                     }
 
                     if (result == JFileChooser.APPROVE_OPTION) {
-                        val path: String = chooser.selectedFile.absolutePath
+                        val selectedFile = chooser.selectedFile
+                        val path = selectedFile.absolutePath
                         println("FilePicker: selected file → $path")
+                        
+                        val fileName = selectedFile.name
+                        val fileType = when {
+                            fileName.lowercase().endsWith(".pdf") -> "PDF"
+                            fileName.lowercase().endsWith(".docx") -> "DOCX"
+                            fileName.lowercase().endsWith(".txt") -> "TXT"
+                            else -> "UNKNOWN"
+                        }
+                        val fileSize = selectedFile.length()
+                        
+                        val document = Document(
+                            id = UUID.randomUUID().toString(),
+                            name = fileName,
+                            path = path,
+                            type = fileType,
+                            sizeBytes = fileSize,
+                            pageCount = null,
+                            createdAt = System.currentTimeMillis()
+                        )
                         withContext(Dispatchers.Main) {
-                            onFilePicked(path)
+                            onFilePicked(document)
                         }
                     }
                 }

@@ -21,10 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,10 +49,7 @@ import com.rag.core.db.Document
 import documentsummarizer.feature.generated.resources.Res
 import documentsummarizer.feature.generated.resources.ic_app_logo
 import documentsummarizer.feature.generated.resources.ic_chevron_right
-import documentsummarizer.feature.generated.resources.ic_tab_home
-import documentsummarizer.feature.generated.resources.ic_tab_models
 import documentsummarizer.feature.generated.resources.ic_upload
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
@@ -107,7 +100,10 @@ fun MainScreen(
             MainHeader(
                 modelPath = modelPath,
                 onSettingsClicked = onSettingsClicked,
-                onOpenDocumentClick = onDocClicked
+                onOpenDocumentClick = onDocClicked,
+                onFileSelected = {
+                    viewModel.addDocument(it)
+                }
             )
         }
     ) { innerPadding ->
@@ -126,10 +122,11 @@ fun MainScreen(
 private fun MainHeader(
     modelPath: String?,
     onSettingsClicked: () -> Unit = {},
-    onOpenDocumentClick: () -> Unit = {}
+    onOpenDocumentClick: () -> Unit = {},
+    onFileSelected:(Document)-> Unit={}
 ) {
-    val filePicker = rememberFilePicker { path ->
-        println("MainScreen: file picked → $path")
+    val filePicker = rememberFilePicker { document ->
+        onFileSelected(document)
     }
     var showNoModelAlert by remember { mutableStateOf(false) }
 
@@ -471,40 +468,3 @@ private fun TypeChip(label: String) {
     }
 }
 
-@Composable
-private fun MainBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
-    val tabs = listOf(
-        Pair("Home",   Res.drawable.ic_tab_home),
-//        Pair("Docs",   Res.drawable.ic_tab_docs),
-//        Pair("Search", Res.drawable.ic_tab_search),
-        Pair("Settings", Res.drawable.ic_tab_models),
-    )
-    NavigationBar(
-        containerColor = Color.White,
-        tonalElevation = 0.dp
-    ) {
-        tabs.forEachIndexed { index, (label, icon) ->
-            NavigationBarItem(
-                selected = selectedTab == index,
-                onClick  = { onTabSelected(index) },
-                icon = {
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = label,
-                        modifier = Modifier.size(22.dp)
-                    )
-                },
-                label = {
-                    Text(text = label, fontSize = 11.sp)
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor   = PurplePrimary,
-                    selectedTextColor   = PurplePrimary,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary,
-                    indicatorColor      = Color.Transparent
-                )
-            )
-        }
-    }
-}
