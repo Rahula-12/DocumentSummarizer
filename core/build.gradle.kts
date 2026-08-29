@@ -34,7 +34,7 @@ kotlin {
     // common to share sources between related targets.
     // See: https://kotlinlang.org/docs/multiplatform-hierarchy.html
     sourceSets {
-        commonMain {
+        val commonMain by getting {
             dependencies {
                 implementation(libs.kotlin.stdlib)
 
@@ -58,6 +58,8 @@ kotlin {
 
                 implementation("com.llamatik:library:1.7.0")
             }
+            // Ensure SQLDelight generated sources are included
+            kotlin.srcDir(file("build/generated/sqldelight/code/AppDatabase/commonMain"))
         }
 
         commonTest {

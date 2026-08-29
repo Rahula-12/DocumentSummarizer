@@ -8,11 +8,10 @@ INSERT OR IGNORE INTO app_settings(id, selectedModelPath, temperature, maximum_t
 VALUES (0, NULL, 0.5, 2048);
 
 selectModelSettings:
-SELECT selectedModelPath FROM app_settings WHERE id = 0;
+SELECT selectedModelPath, temperature, maximum_tokens FROM app_settings WHERE id = 0;
 
 updateModelPath:
 UPDATE app_settings SET selectedModelPath = ? WHERE id = 0;
-
 
 updateTemperature:
 UPDATE app_settings SET temperature = ? WHERE id = 0;

@@ -19,7 +19,7 @@ actual fun rememberFilePicker(onFilePicked: (path: String) -> Unit): FilePickerL
         FilePickerLauncher(
             onLaunch = {
                 // Swing must be invoked on the EDT; coroutine bridges that for us.
-                scope.launch(Dispatchers.IO) {
+                scope.launch(Dispatchers.Main) {
                     val chooser = JFileChooser().apply {
                         dialogTitle = "Open a document"
                         isAcceptAllFileFilterUsed = false

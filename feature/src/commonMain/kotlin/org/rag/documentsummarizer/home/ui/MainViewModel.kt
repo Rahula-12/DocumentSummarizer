@@ -7,6 +7,7 @@ import com.rag.core.db.DocumentRepository
 import com.rag.core.db.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -15,7 +16,7 @@ class MainViewModel(
     private val settingsRepository: SettingsRepository
 ): ViewModel() {
 
-    val documents:StateFlow<List<Document>> = documentRepository.observeDocuments().stateIn(
+    val documents:StateFlow<List<Document>> = documentRepository.observeDocuments().map { it.sortedBy { it1->-it1.createdAt } }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()

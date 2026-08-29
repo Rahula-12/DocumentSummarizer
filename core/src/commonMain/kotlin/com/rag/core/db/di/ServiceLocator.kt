@@ -15,7 +15,9 @@ object ServiceLocator {
         db= createDatabase(factory)
     }
 
-     val appRepository by lazy { DocumentRepository(db) }
+     val appRepository by lazy {
+         DocumentRepository(db)
+     }
 
      val chatRepository by lazy { ChatRepository(db) }
 

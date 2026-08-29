@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -38,9 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import documentsummarizer.feature.generated.resources.Res
 import documentsummarizer.feature.generated.resources.ic_app_logo
 import documentsummarizer.feature.generated.resources.ic_chevron_left
@@ -68,15 +70,26 @@ private val WarmYellow        = Color(0xFFE6A840)
 private val GreenBg           = Color(0xFFECFFF5)
 private val GreenIcon         = Color(0xFF3DB87A)
 
-@Preview
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
-    var temperature  by remember { mutableFloatStateOf(0.3f) }
-    var maxTokens    by remember { mutableStateOf("2048") }
+fun SettingsScreen(
+    settingsViewModel: SettingsViewModel,
+    modifier: Modifier = Modifier,
+    onBackPressed: () -> Unit = {}
+) {
+    var showClearAllConfirmation by remember { mutableStateOf(false) }
+    var showClearCacheConfirmation by remember { mutableStateOf(false) }
+
+    val modelPath by settingsViewModel.modelPath.collectAsStateWithLifecycle()
+    val temperature by settingsViewModel.temperature.collectAsStateWithLifecycle()
+    val maxTokens by settingsViewModel.maxTokens.collectAsStateWithLifecycle()
+
+    val modelPicker = rememberModelPicker { path ->
+        settingsViewModel.setSelectedModel(path)
+    }
 
     Scaffold(
         containerColor = Background,
-        topBar         = { SettingsTopBar(onBackPressed) }
+        topBar = { SettingsTopBar(onBackPressed) }
     ) { innerPadding ->
         Column(
             modifier = modifier
@@ -86,50 +99,69 @@ fun SettingsScreen(modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ── App info card ─────────────────────────────────────────────
             AppInfoCard()
 
-            // ── Language model section ────────────────────────────────────
             SettingsSectionLabel(text = "LANGUAGE MODEL")
-            LanguageModelCard()
-
-            // ── Inference section ─────────────────────────────────────────
-            SettingsSectionLabel(text = "INFERENCE")
-            InferenceCard(
-                temperature  = temperature,
-                onTempChange = { temperature = it },
-                maxTokens    = maxTokens,
-                onTokensChange = { maxTokens = it }
+            LanguageModelCard(
+                modelPath = modelPath,
+                onChangeClick = { modelPicker.launch() }
             )
 
-            // ── Storage section ───────────────────────────────────────────
+            SettingsSectionLabel(text = "INFERENCE")
+            InferenceCard(
+                temperature = temperature,
+                onTempCommit = { settingsViewModel.updateTemperature(it) },
+                maxTokens = maxTokens,
+                onTokensCommit = { settingsViewModel.updateMaximumTokens(it) }
+            )
+
             SettingsSectionLabel(text = "STORAGE")
-            StorageCard()
+            StorageCard(
+                onCacheClick = { showClearCacheConfirmation = true },
+                onClearAllClick = { showClearAllConfirmation = true }
+            )
 
             Spacer(Modifier.height(16.dp))
         }
     }
+
+    if (showClearCacheConfirmation) {
+        ClearCacheConfirmationDialog(
+            onDismiss = { showClearCacheConfirmation = false },
+            onConfirm = {
+                settingsViewModel.clearDocumentCache()
+                showClearCacheConfirmation = false
+            }
+        )
+    }
+
+    if (showClearAllConfirmation) {
+        ClearDataConfirmationDialog(
+            onDismiss = { showClearAllConfirmation = false },
+            onConfirm = {
+                settingsViewModel.clearAllData()
+                showClearAllConfirmation = false
+            }
+        )
+    }
 }
 
-// ── Top bar ───────────────────────────────────────────────────────────────────
-
 @Composable
-private fun SettingsTopBar(onBackPressed: () -> Unit={}) {
+private fun SettingsTopBar(onBackPressed: () -> Unit = {}) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Surface)
-                .padding(start = 16.dp, end=16.dp, bottom = 14.dp,top= topBarPaddingTop),
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp, top = topBarPaddingTop),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Background).clickable{
-                        onBackPressed()
-                    },
+                    .background(Background)
+                    .clickable { onBackPressed() },
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -150,8 +182,6 @@ private fun SettingsTopBar(onBackPressed: () -> Unit={}) {
     }
 }
 
-// ── Section label ─────────────────────────────────────────────────────────────
-
 @Composable
 private fun SettingsSectionLabel(text: String) {
     Text(
@@ -162,8 +192,6 @@ private fun SettingsSectionLabel(text: String) {
         letterSpacing = 1.sp
     )
 }
-
-// ── App info card ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun AppInfoCard() {
@@ -190,25 +218,19 @@ private fun AppInfoCard() {
             )
         }
         Column {
-            Text(
-                text = "DocMind",
-                color = TextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Version 1.0.0 · Built with KMP",
-                color = TextSecondary,
-                fontSize = 13.sp
-            )
+            Text(text = "DocMind", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(text = "Version 1.0.0 · Built with KMP", color = TextSecondary, fontSize = 13.sp)
         }
     }
 }
 
-// ── Language model card ───────────────────────────────────────────────────────
-
 @Composable
-private fun LanguageModelCard() {
+private fun LanguageModelCard(
+    modelPath: String?,
+    onChangeClick: () -> Unit
+) {
+    val displayPath = modelPath?.takeLast(40) ?: "No model selected"
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -233,21 +255,21 @@ private fun LanguageModelCard() {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Llama 3.2 · 8B",
+                text = if (modelPath != null) "Llama 3.2 · 8B" else "No model selected",
                 color = TextPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "/models/llama-3.2-8b-q4.gguf",
+                text = displayPath,
                 color = TextSecondary,
                 fontSize = 12.sp
             )
         }
         Button(
-            onClick  = {},
-            shape    = RoundedCornerShape(10.dp),
-            colors   = ButtonDefaults.buttonColors(containerColor = Lavender),
+            onClick = onChangeClick,
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Lavender),
             modifier = Modifier.height(34.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
         ) {
@@ -256,22 +278,23 @@ private fun LanguageModelCard() {
     }
 }
 
-// ── Inference card ────────────────────────────────────────────────────────────
-
 @Composable
 private fun InferenceCard(
-    temperature: Float,
-    onTempChange: (Float) -> Unit,
-    maxTokens: String,
-    onTokensChange: (String) -> Unit,
+    temperature: Double,
+    onTempCommit: (Double) -> Unit,
+    maxTokens: Long,
+    onTokensCommit: (Long) -> Unit,
 ) {
+    // Local UI state so controls respond instantly; persisted to DB on commit.
+    var sliderValue by remember(temperature) { mutableFloatStateOf(temperature.toFloat()) }
+    var tokensText by remember(maxTokens) { mutableStateOf(maxTokens.toString()) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Surface)
     ) {
-        // Temperature row
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -291,62 +314,42 @@ private fun InferenceCard(
                     )
                 }
                 Column {
-                    Text(
-                        text = "Temperature",
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Controls creativity vs. precision",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
+                    Text(text = "Temperature", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = "Controls creativity vs. precision", color = TextSecondary, fontSize = 12.sp)
                 }
             }
 
             Spacer(Modifier.height(14.dp))
 
-            // Label row with current value chip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Creative ↔ Precise",
-                    color = TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                Text(text = "Creative ↔ Precise", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(Lavender)
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
-                    Text(
-                        text  = "%.1f".format(temperature),
-                        color = PurplePrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Text(text = "%.1f".format(sliderValue), color = PurplePrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             Slider(
-                value         = temperature,
-                onValueChange = onTempChange,
-                valueRange    = 0f..1f,
-                modifier      = Modifier.fillMaxWidth(),
-                colors        = SliderDefaults.colors(
-                    thumbColor            = PurplePrimary,
-                    activeTrackColor      = PurplePrimary,
-                    inactiveTrackColor    = Lavender
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                onValueChangeFinished = { onTempCommit(sliderValue.toDouble()) },
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(
+                    thumbColor = PurplePrimary,
+                    activeTrackColor = PurplePrimary,
+                    inactiveTrackColor = Lavender
                 )
             )
 
-            // Tick labels
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -359,7 +362,6 @@ private fun InferenceCard(
 
         HorizontalDivider(color = Border, thickness = 0.5.dp)
 
-        // Max tokens row
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -379,38 +381,36 @@ private fun InferenceCard(
                     )
                 }
                 Column {
-                    Text(
-                        text = "Max Tokens",
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Maximum tokens in the response",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
+                    Text(text = "Max Tokens", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = "Maximum tokens in the response", color = TextSecondary, fontSize = 12.sp)
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
             OutlinedTextField(
-                value         = maxTokens,
-                onValueChange = onTokensChange,
-                modifier      = Modifier.fillMaxWidth(),
-                suffix        = { Text(text = "tokens", color = TextSecondary, fontSize = 13.sp) },
-                shape         = RoundedCornerShape(12.dp),
-                colors        = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor    = Border,
-                    focusedBorderColor      = PurplePrimary,
+                value = tokensText,
+                onValueChange = { input ->
+                    // Allow only digits; keep field editable (including empty while typing).
+                    if (input.all { it.isDigit() }) {
+                        tokensText = input
+                        // Persist only when it's a valid positive number.
+                        input.toLongOrNull()?.let { if (it > 0) onTokensCommit(it) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                suffix = { Text(text = "tokens", color = TextSecondary, fontSize = 13.sp) },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Border,
+                    focusedBorderColor = PurplePrimary,
                     unfocusedContainerColor = Background,
-                    focusedContainerColor   = Background
+                    focusedContainerColor = Background
                 ),
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize   = 18.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color      = TextPrimary
+                    color = TextPrimary
                 ),
                 singleLine = true
             )
@@ -418,38 +418,36 @@ private fun InferenceCard(
     }
 }
 
-// ── Storage card ──────────────────────────────────────────────────────────────
-
 @Composable
-private fun StorageCard() {
+private fun StorageCard(onCacheClick: () -> Unit, onClearAllClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Surface)
     ) {
-        // Document Cache row
         StorageRow(
-            iconRes    = Res.drawable.ic_database,
-            iconBg     = Lavender,
-            label      = "Document Cache",
-            subtitle   = "4 documents · 10.1 MB used",
+            iconRes = Res.drawable.ic_database,
+            iconBg = Lavender,
+            label = "Document Cache",
+            subtitle = "Remove locally stored documents",
             labelColor = TextPrimary,
+            onClick = onCacheClick
         )
 
         HorizontalDivider(
-            modifier  = Modifier.padding(start = 70.dp),
-            color     = Border,
+            modifier = Modifier.padding(start = 70.dp),
+            color = Border,
             thickness = 0.5.dp
         )
 
-        // Clear All Data row
         StorageRow(
-            iconRes    = Res.drawable.ic_trash,
-            iconBg     = ErrorRedBg,
-            label      = "Clear All Data",
-            subtitle   = "Remove documents and chat history",
+            iconRes = Res.drawable.ic_trash,
+            iconBg = ErrorRedBg,
+            label = "Clear All Data",
+            subtitle = "Remove documents and chat history",
             labelColor = ErrorRed,
+            onClick = onClearAllClick
         )
     }
 }
@@ -461,11 +459,13 @@ private fun StorageRow(
     label: String,
     subtitle: String,
     labelColor: Color,
+    onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -483,12 +483,7 @@ private fun StorageRow(
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = labelColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
-            )
+            Text(text = label, color = labelColor, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(text = subtitle, color = TextSecondary, fontSize = 12.sp)
         }
         Image(
@@ -497,4 +492,62 @@ private fun StorageRow(
             modifier = Modifier.size(16.dp)
         )
     }
+}
+
+@Composable
+private fun ClearCacheConfirmationDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Clear Document Cache?", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Text(
+                text = "This will remove all locally stored documents. Chat history will be kept. This action cannot be undone.",
+                color = TextSecondary,
+                fontSize = 14.sp
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)) {
+                Text(text = "Clear Cache", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss() }) {
+                Text(text = "Cancel", color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    )
+}
+
+@Composable
+private fun ClearDataConfirmationDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Clear All Data?", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Text(
+                text = "This will permanently delete all documents, chat history, and settings. This action cannot be undone.",
+                color = TextSecondary,
+                fontSize = 14.sp
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)) {
+                Text(text = "Clear All", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss() }) {
+                Text(text = "Cancel", color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    )
 }

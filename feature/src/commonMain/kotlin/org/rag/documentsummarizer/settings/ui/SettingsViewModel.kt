@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-
 class SettingsViewModel(private val settingsRepository: SettingsRepository): ViewModel() {
 
     val modelPath: StateFlow<String?> = settingsRepository.getModelPath().stateIn(
@@ -17,17 +16,35 @@ class SettingsViewModel(private val settingsRepository: SettingsRepository): Vie
         initialValue = null
     )
 
-    fun updateMaximumTokens(maxTokens: Long) =viewModelScope.launch{
+    val temperature: StateFlow<Double> = settingsRepository.getTemperature().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 0.5
+    )
+
+    val maxTokens: StateFlow<Long> = settingsRepository.getMaxTokens().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 2048
+    )
+
+    fun updateMaximumTokens(maxTokens: Long) = viewModelScope.launch {
         settingsRepository.updateMaximumTokens(maxTokens)
     }
 
-    fun updateTemperature(temperature: Double)=viewModelScope.launch {
+    fun updateTemperature(temperature: Double) = viewModelScope.launch {
         settingsRepository.updateTemperature(temperature)
     }
 
-    fun setSelectedModel(modelPath: String) =viewModelScope.launch{
+    fun setSelectedModel(modelPath: String) = viewModelScope.launch {
         settingsRepository.setSelectedModel(modelPath)
     }
 
+    fun clearAllData() = viewModelScope.launch {
+        settingsRepository.clearAllData()
+    }
 
+    fun clearDocumentCache() = viewModelScope.launch {
+        settingsRepository.clearDocumentCache()
+    }
 }

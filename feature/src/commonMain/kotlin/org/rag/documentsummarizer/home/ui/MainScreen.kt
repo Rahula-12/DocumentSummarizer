@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -26,9 +27,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,23 +45,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rag.core.db.Document
 import documentsummarizer.feature.generated.resources.Res
 import documentsummarizer.feature.generated.resources.ic_app_logo
 import documentsummarizer.feature.generated.resources.ic_chevron_right
-import documentsummarizer.feature.generated.resources.ic_tab_docs
 import documentsummarizer.feature.generated.resources.ic_tab_home
 import documentsummarizer.feature.generated.resources.ic_tab_models
-import documentsummarizer.feature.generated.resources.ic_tab_search
 import documentsummarizer.feature.generated.resources.ic_upload
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.painterResource
 import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
 import theme.Border
 import theme.Lavender
-import theme.LavenderLight
 import theme.PurplePrimary
 import theme.TextPrimary
 import theme.TextSecondary
@@ -81,24 +83,32 @@ private data class RecentDoc(
     val bgColor: Color,
 )
 
-private val recentDocs = listOf(
-    RecentDoc("System Design Interview.pdf", "3.2 MB", "PDF", "2 days ago",  Color(0xFFE05252), Color(0xFFFFF0F0)),
-    RecentDoc("Architecture Notes.docx",     "1.1 MB", "DOCX", "5 days ago", Color(0xFF5252E0), Color(0xFFF0F0FF)),
-    RecentDoc("Meeting Transcript.txt",      "84 KB",  "TXT",  "1 week ago", Color(0xFF52A0E0), Color(0xFFF0F8FF)),
-    RecentDoc("Research Paper — RAG.pdf",    "5.7 MB", "PDF",  "2 weeks ago",Color(0xFFE05252), Color(0xFFFFF0F0)),
-)
+//private val recentDocs = listOf(
+//    RecentDoc("System Design Interview.pdf", "3.2 MB", "PDF", "2 days ago",  Color(0xFFE05252), Color(0xFFFFF0F0)),
+//    RecentDoc("Architecture Notes.docx",     "1.1 MB", "DOCX", "5 days ago", Color(0xFF5252E0), Color(0xFFF0F0FF)),
+//    RecentDoc("Meeting Transcript.txt",      "84 KB",  "TXT",  "1 week ago", Color(0xFF52A0E0), Color(0xFFF0F8FF)),
+//    RecentDoc("Research Paper — RAG.pdf",    "5.7 MB", "PDF",  "2 weeks ago",Color(0xFFE05252), Color(0xFFFFF0F0)),
+//)
 
 // ── Composables ──────────────────────────────────────────────────────────────
 
-@Preview
 @Composable
-fun MainScreen(modifier: Modifier = Modifier,onSettingsClicked:()->Unit={},onDocClicked:()->Unit={}) {
-
+fun MainScreen(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier,
+    onSettingsClicked: () -> Unit = {},
+    onDocClicked: () -> Unit = {}
+) {
+    val modelPath by viewModel.modelPath.collectAsStateWithLifecycle()
+    val docs by viewModel.documents.collectAsStateWithLifecycle()
     Scaffold(
         containerColor = Background,
         topBar = {
-            // ── Header with gradient + wave ──────────────────────────────
-            MainHeader(onSettingsClicked)
+            MainHeader(
+                modelPath = modelPath,
+                onSettingsClicked = onSettingsClicked,
+                onOpenDocumentClick = onDocClicked
+            )
         }
     ) { innerPadding ->
         Column(
@@ -106,43 +116,42 @@ fun MainScreen(modifier: Modifier = Modifier,onSettingsClicked:()->Unit={},onDoc
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-
-
-            // ── Recent documents ─────────────────────────────────────────
             Spacer(Modifier.height(8.dp))
-            RecentDocumentsSection{
-                onDocClicked()
-            }
+            RecentDocumentsSection(docs,onDocClicked = onDocClicked)
         }
     }
 }
 
 @Composable
-private fun MainHeader(onSettingsClicked: () -> Unit = {}) {
+private fun MainHeader(
+    modelPath: String?,
+    onSettingsClicked: () -> Unit = {},
+    onOpenDocumentClick: () -> Unit = {}
+) {
     val filePicker = rememberFilePicker { path ->
         println("MainScreen: file picked → $path")
     }
+    var showNoModelAlert by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
             .drawBehind {
-                // Full gradient fill
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(GradientStart, GradientMid, GradientEnd),
                         start = Offset(0f, 0f),
-                        end   = Offset(size.width, size.height)
+                        end = Offset(size.width, size.height)
                     )
                 )
-                // White wave at the bottom
                 val waveH = size.height * 0.10f
                 val path = Path().apply {
                     moveTo(0f, size.height - waveH)
                     cubicTo(
                         size.width * 0.25f, size.height,
                         size.width * 0.75f, size.height - waveH * 1.8f,
-                        size.width,         size.height - waveH
+                        size.width, size.height - waveH
                     )
                     lineTo(size.width, size.height)
                     lineTo(0f, size.height)
@@ -153,15 +162,12 @@ private fun MainHeader(onSettingsClicked: () -> Unit = {}) {
             .padding(start = 20.dp, end = 20.dp, top = topBarPaddingTop, bottom = 36.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            // App logo + name row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -176,34 +182,74 @@ private fun MainHeader(onSettingsClicked: () -> Unit = {}) {
                         )
                     }
                     Column {
-                        Text(
-                            text = "DocMind",
-                            color = Color.White,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Chat with your documents",
-                            color = Color.White.copy(alpha = 0.80f),
-                            fontSize = 13.sp
-                        )
+                        Text(text = "DocMind", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Chat with your documents", color = Color.White.copy(alpha = 0.80f), fontSize = 13.sp)
                     }
                 }
                 Text(
-                    text="Settings",
+                    text = "Settings",
                     color = Color.White,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
-                        onSettingsClicked()
-                    }
+                    modifier = Modifier.clickable { onSettingsClicked() }
                 )
             }
 
-            // Dashed upload card
-            OpenDocumentCard(onClick = { filePicker.launch() })
+            OpenDocumentCard(onClick = {
+                if (modelPath == null) {
+                    showNoModelAlert = true
+                } else {
+                    filePicker.launch()
+                }
+            })
         }
     }
+
+    if (showNoModelAlert) {
+        NoModelAlertDialog(
+            onDismissRequest = { showNoModelAlert = false },
+            onSettingsClick = { onSettingsClicked() },
+            onCancelClick = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoModelAlertDialog(
+    onDismissRequest: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
+    onCancelClick: () -> Unit = {}
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(text = "No LLM Selected", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Text(
+                text = "Please select an LLM model in Settings before opening a document.",
+                color = TextSecondary,
+                fontSize = 14.sp
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSettingsClick()
+                onDismissRequest()
+            }) {
+                Text(text = "Go to Settings", color = PurplePrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                onCancelClick()
+                onDismissRequest()
+            }) {
+                Text(text = "Cancel", color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+        },
+        modifier = Modifier.padding(24.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    )
 }
 
 @Composable
@@ -211,7 +257,9 @@ private fun OpenDocumentCard(onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable {
+                onClick()
+            }
             .drawBehind {
                 val stroke = 2.dp.toPx()
                 drawRoundRect(
@@ -264,7 +312,7 @@ private fun OpenDocumentCard(onClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun RecentDocumentsSection(onDocClicked:()->Unit={}) {
+private fun RecentDocumentsSection(docs: List<Document>, onDocClicked: () -> Unit = {}) {
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -286,7 +334,7 @@ private fun RecentDocumentsSection(onDocClicked:()->Unit={}) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "${recentDocs.size}",
+                    text = "${docs.size}",
                     color = PurplePrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -296,10 +344,14 @@ private fun RecentDocumentsSection(onDocClicked:()->Unit={}) {
 
         Spacer(Modifier.height(12.dp))
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            items(recentDocs) { doc ->
-                DocumentRow(doc = doc, highlighted = doc == recentDocs.first()){
-                    onDocClicked()
+        if (docs.isEmpty()) {
+            EmptyDocumentsState(onOpenDocumentClick = onDocClicked)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                items(docs) { doc ->
+                    DocumentRow(doc = doc, highlighted = doc == docs.first()) {
+                        onDocClicked()
+                    }
                 }
             }
         }
@@ -307,7 +359,45 @@ private fun RecentDocumentsSection(onDocClicked:()->Unit={}) {
 }
 
 @Composable
-private fun DocumentRow(doc: RecentDoc, highlighted: Boolean,onDocClicked: () -> Unit={}) {
+private fun EmptyDocumentsState(onOpenDocumentClick: () -> Unit = {}) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(Lavender),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(Res.drawable.ic_upload),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(PurplePrimary)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "No documents yet",
+            color = TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Open a document to start chatting",
+            color = TextSecondary,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+private fun DocumentRow(doc: Document, highlighted: Boolean,onDocClicked: () -> Unit={}) {
     val bg = if (highlighted) Lavender else Color.Transparent
     Row(
         modifier = Modifier
@@ -326,12 +416,12 @@ private fun DocumentRow(doc: RecentDoc, highlighted: Boolean,onDocClicked: () ->
             modifier = Modifier
                 .size(52.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(doc.bgColor),
+                .background(Color(0xFFFFF0F0)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = doc.type.take(3),
-                color = doc.typeColor,
+                color = Color(0xFFE05252),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -349,9 +439,9 @@ private fun DocumentRow(doc: RecentDoc, highlighted: Boolean,onDocClicked: () ->
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = doc.size, color = TextSecondary, fontSize = 12.sp)
+                Text(text = doc.sizeBytes.toString(), color = TextSecondary, fontSize = 12.sp)
                 TypeChip(label = doc.type)
-                Text(text = doc.ago, color = TextSecondary, fontSize = 12.sp)
+                Text(text = doc.createdAt.toString(), color = TextSecondary, fontSize = 12.sp)
             }
         }
         Image(

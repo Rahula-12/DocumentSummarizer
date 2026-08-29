@@ -89,9 +89,8 @@ private val suggestionChips = listOf("Summarize this doc", "Key takeaways", "Exp
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 
-@Preview
 @Composable
-fun ChatScreen(modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
+fun ChatScreen(chatViewModel: ChatViewModel,modifier: Modifier = Modifier,onBackPressed:()->Unit={}) {
     val listState = rememberLazyListState()
 
     Scaffold(

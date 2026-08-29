@@ -31,25 +31,41 @@ class ChatRepository(private val db: AppDatabase) {
             db.messageQueries.insertMessage(documentId, role, content, System.currentTimeMillis())
         }
 }
-
 class SettingsRepository(private val db: AppDatabase) {
-     fun getModelPath(): Flow<String?> {
-        return db.appSettingsQueries.selectModelSettings().asFlow().map { it.executeAsOne().selectedModelPath }.flowOn(
-            Dispatchers.IO)
+    fun getModelPath(): Flow<String?> {
+        return db.appSettingsQueries.selectModelSettings().asFlow().map {
+            val result=it.executeAsOne().selectedModelPath
+            println("Model selected: $result")
+            result
+        }
     }
-//            .asFlow().mapToOneOrNull(Dispatchers.IO)
 
+    fun getTemperature(): Flow<Double> {
+        return db.appSettingsQueries.selectModelSettings().asFlow().map { it.executeAsOne().temperature }.flowOn(Dispatchers.IO)
+    }
 
+    fun getMaxTokens(): Flow<Long> {
+        return db.appSettingsQueries.selectModelSettings().asFlow().map { it -> it.executeAsOne().maximum_tokens }.flowOn(Dispatchers.IO)
+    }
 
     suspend fun setSelectedModel(modelPath: String) = withContext(Dispatchers.IO) {
         db.appSettingsQueries.updateModelPath(modelPath)
     }
 
-    suspend fun updateTemperature (temperature: Double) = withContext(Dispatchers.IO){
+    suspend fun updateTemperature(temperature: Double) = withContext(Dispatchers.IO) {
         db.appSettingsQueries.updateTemperature(temperature)
     }
 
-    suspend fun updateMaximumTokens(maxTokens:Long)=withContext(Dispatchers.IO) {
+    suspend fun updateMaximumTokens(maxTokens: Long) = withContext(Dispatchers.IO) {
         db.appSettingsQueries.updateMaximumTokens(maxTokens)
+    }
+
+    suspend fun clearAllData() = withContext(Dispatchers.IO) {
+        db.documentQueries.deleteAllDocuments()
+        db.messageQueries.deleteAllMessages()
+    }
+
+    suspend fun clearDocumentCache() = withContext(Dispatchers.IO) {
+        db.documentQueries.deleteAllDocuments()
     }
 }
