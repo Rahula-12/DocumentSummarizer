@@ -38,10 +38,6 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.stdlib)
 
-                // ── On-device LLM inference (Llamatik / llama.cpp) ──────────────
-                // Provides LlamaBridge.initGenerateModel, .generate, .embed, etc.
-                implementation(libs.llamatik.library)
-
                 // ── Local persistence (SQLDelight) ───────────────────────────────
                 // Shared runtime + coroutine Flow extensions
                 implementation(libs.sqldelight.runtime)
@@ -55,8 +51,6 @@ kotlin {
 
                 // ── Coroutines ────────────────────────────────────────────────────
                 implementation(libs.kotlinx.coroutines.core)
-
-                implementation("com.llamatik:library:1.7.0")
             }
             // Ensure SQLDelight generated sources are included
             kotlin.srcDir(file("build/generated/sqldelight/code/AppDatabase/commonMain"))
@@ -72,9 +66,11 @@ kotlin {
             dependencies {
                 // Android-specific SQLDelight driver (uses Android SQLite)
                 implementation(libs.sqldelight.android.driver)
-                // Text extraction — PDF (PDFBox) / DOCX (POI)
-                implementation(libs.pdfbox)
+                // Text extraction — PDF (pdfbox-android — no java.awt dep) / DOCX (POI)
+                implementation(libs.pdfbox.android)
                 implementation(libs.poi)
+                // ── Native llama.cpp JNI engine (replaces LLamatik on Android) ───
+                implementation(project(":llm-engine"))
             }
         }
 
@@ -85,6 +81,8 @@ kotlin {
                 // Text extraction — PDF (PDFBox) / DOCX (POI)
                 implementation(libs.pdfbox)
                 implementation(libs.poi)
+                // ── LLamatik stays on Desktop/JVM only ──────────────────────────
+                implementation(libs.llamatik.library)
             }
         }
 
@@ -104,8 +102,10 @@ sqldelight {
     databases {
         create("AppDatabase") {
             packageName.set("com.rag.core.db")
-            // .sq schema files go in:
+            version=4
+            // Both .sq and .sqm files go in the same directory:
             //   core/src/commonMain/sqldelight/com/rag/core/db/
+            // Migration files are named <version>.sqm (e.g. 2.sqm for v1→v2)
         }
     }
 }

@@ -34,5 +34,5 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":feature")
-//include(":feature")
 include(":core")
+include(":llm-engine")
