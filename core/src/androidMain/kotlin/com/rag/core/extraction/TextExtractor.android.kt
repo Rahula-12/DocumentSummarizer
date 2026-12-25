@@ -3,17 +3,14 @@ package com.rag.core.extraction
 import com.rag.core.extraction.platform.Context
 import android.content.Context as AndroidContext
 import android.net.Uri
-import androidx.annotation.RequiresApi
-import org.apache.pdfbox.Loader
-import org.apache.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import java.io.InputStream
-import java.io.File
-import java.io.FileOutputStream
 
 actual class TextExtractor {
-    @RequiresApi(api = 21)
     actual fun extractText(path: String, mimeType: String, context: Context?): ExtractionResult {
         val ctx = context ?: throw ExtractionException("Android Context is required for text extraction")
         val uri = Uri.parse(path)
@@ -29,19 +26,16 @@ actual class TextExtractor {
 
     private fun extractPdf(context: Context, uri: Uri): ExtractionResult {
         val androidContext = context.androidContext
-        // Copy content:// URI to temp file for PDFBox
-        val tempFile = File(androidContext.cacheDir, "temp_${System.currentTimeMillis()}.pdf")
-        androidContext.contentResolver.openInputStream(uri)?.use { input ->
-            tempFile.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
-        val document = Loader.loadPDF(tempFile)
+        // pdfbox-android requires this one-time initialisation to load font resources
+        PDFBoxResourceLoader.init(androidContext)
+        val inputStream: InputStream = androidContext.contentResolver.openInputStream(uri)
+            ?: throw ExtractionException("Cannot open PDF: $uri")
+        val document = PDDocument.load(inputStream)
         val stripper = PDFTextStripper()
         val text = stripper.getText(document)
         val pageCount = document.numberOfPages
         document.close()
-        tempFile.delete()
+        inputStream.close()
         return ExtractionResult(
             text = text.trim(),
             pageCount = pageCount,

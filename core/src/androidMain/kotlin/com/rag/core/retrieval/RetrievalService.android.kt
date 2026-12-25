@@ -17,27 +17,24 @@ actual class RetrievalService {
         topK: Int,
         minScore: Double
     ): List<RetrievalResult> = withContext(Dispatchers.IO) {
-        val queryEmbedding = embeddingService.embed(query) ?: return@withContext emptyList()
-
         val chunkRepository = ChunkRepository(db)
-        val chunksWithEmbeddings = chunkRepository.observeChunksAll()
-            .first()
-            .filter { it.embedding != null }
-            .map { chunk ->
-                val embedding = VectorSimilarity.byteArrayToFloatArray(chunk.embedding)
-                chunk to embedding
-            }
-            .filter { (_, emb) -> emb != null }
-            .map { (chunk, emb) -> chunk to emb!! }
+        val allChunks = chunkRepository.observeChunksAll().first()
 
-        chunksWithEmbeddings
-            .map { (chunk, emb) ->
-                val score = VectorSimilarity.cosineSimilarity(queryEmbedding, emb)
-                RetrievalResult(chunk, score)
-            }
-            .filter { it.score >= minScore }
-            .sortedByDescending { it.score }
-            .take(topK)
+        val queryEmbedding = embeddingService.embed(query)
+        if (queryEmbedding != null) {
+            allChunks
+                .filter { it.embedding != null }
+                .mapNotNull { chunk ->
+                    val emb = VectorSimilarity.byteArrayToFloatArray(chunk.embedding) ?: return@mapNotNull null
+                    val score = VectorSimilarity.cosineSimilarity(queryEmbedding, emb)
+                    RetrievalResult(chunk, score)
+                }
+                .filter { it.score >= minScore }
+                .sortedByDescending { it.score }
+                .take(topK)
+        } else {
+            allChunks.sortedBy { it.chunkIndex }.take(topK).map { RetrievalResult(it, 1.0) }
+        }
     }
 
     actual suspend fun retrieveInDocument(
@@ -48,27 +45,24 @@ actual class RetrievalService {
         topK: Int,
         minScore: Double
     ): List<RetrievalResult> = withContext(Dispatchers.IO) {
-        val queryEmbedding = embeddingService.embed(query) ?: return@withContext emptyList()
-
         val chunkRepository = ChunkRepository(db)
-        val chunksWithEmbeddings = chunkRepository.observeChunks(documentId)
-            .first()
-            .filter { it.embedding != null }
-            .map { chunk ->
-                val embedding = VectorSimilarity.byteArrayToFloatArray(chunk.embedding)
-                chunk to embedding
-            }
-            .filter { (_, emb) -> emb != null }
-            .map { (chunk, emb) -> chunk to emb!! }
+        val docChunks = chunkRepository.observeChunks(documentId).first()
 
-        chunksWithEmbeddings
-            .map { (chunk, emb) ->
-                val score = VectorSimilarity.cosineSimilarity(queryEmbedding, emb)
-                RetrievalResult(chunk, score)
-            }
-            .filter { it.score >= minScore }
-            .sortedByDescending { it.score }
-            .take(topK)
+        val queryEmbedding = embeddingService.embed(query)
+        if (queryEmbedding != null) {
+            docChunks
+                .filter { it.embedding != null }
+                .mapNotNull { chunk ->
+                    val emb = VectorSimilarity.byteArrayToFloatArray(chunk.embedding) ?: return@mapNotNull null
+                    val score = VectorSimilarity.cosineSimilarity(queryEmbedding, emb)
+                    RetrievalResult(chunk, score)
+                }
+                .filter { it.score >= minScore }
+                .sortedByDescending { it.score }
+                .take(topK)
+        } else {
+            docChunks.sortedBy { it.chunkIndex }.take(topK).map { RetrievalResult(it, 1.0) }
+        }
     }
 }
 

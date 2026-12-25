@@ -1,36 +1,30 @@
 package com.rag.core.embedding
 
-import com.llamatik.library.platform.LlamaBridge
+import com.rag.llmengine.EmbeddingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 actual class EmbeddingService {
 
-    private var initialized = false
-
-    actual suspend fun init(modelPath: String): Boolean = withContext(Dispatchers.IO) {
-        initialized = LlamaBridge.initEmbedModel(modelPath)
-        initialized
+    actual suspend fun init(modelPath: String): Boolean {
+        println("EmbeddingService [llama.cpp]: init — $modelPath")
+        val ok = EmbeddingEngine.loadModel(modelPath)
+        println("EmbeddingService [llama.cpp]: init result=$ok")
+        return ok
     }
 
     actual suspend fun embed(text: String): FloatArray? = withContext(Dispatchers.IO) {
-        if (!initialized || text.isBlank()) return@withContext null
-        try {
-            LlamaBridge.embed(text)
-        } catch (e: Exception) {
-            null
-        }
+        if (text.isBlank()) return@withContext null
+        EmbeddingEngine.embed(text)
     }
 
     actual suspend fun embedBatch(texts: List<String>): List<FloatArray?> = withContext(Dispatchers.IO) {
-        texts.map { embed(it) }
+        texts.map { EmbeddingEngine.embed(it) }
     }
 
     actual suspend fun shutdown() = withContext(Dispatchers.IO) {
-        if (initialized) {
-            LlamaBridge.shutdown()
-            initialized = false
-        }
+        println("EmbeddingService [llama.cpp]: shutdown")
+        EmbeddingEngine.unloadModel()
     }
 }
 
