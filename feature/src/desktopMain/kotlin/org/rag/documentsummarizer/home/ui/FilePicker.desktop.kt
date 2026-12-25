@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.rag.core.db.Document
+import com.rag.core.extraction.platform.Context as PlatformContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -14,7 +15,7 @@ import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
 
 @Composable
-actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLauncher {
+actual fun rememberFilePicker(onFilePicked: (Document, PlatformContext?) -> Unit): FilePickerLauncher {
     val scope = rememberCoroutineScope()
 
     return remember {
@@ -60,7 +61,7 @@ actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLaunc
                             createdAt = System.currentTimeMillis()
                         )
                         withContext(Dispatchers.Main) {
-                            onFilePicked(document)
+                            onFilePicked(document, null)
                         }
                     }
                 }

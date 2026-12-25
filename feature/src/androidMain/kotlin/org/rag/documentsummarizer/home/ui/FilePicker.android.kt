@@ -6,68 +6,63 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.rag.core.db.Document
+import com.rag.core.extraction.platform.Context as PlatformContext
 import java.util.UUID
-
-/** Resolve a content:// URI to a display-friendly absolute path string. */
-private fun resolveDisplayPath(context: Context, uri: Uri): String {
-    // Try to get the real display name from MediaStore / ContentProvider
-    val cursor = context.contentResolver.query(uri, null, null, null, null)
-    val displayName = cursor?.use {
-        val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        if (it.moveToFirst() && nameIndex >= 0) it.getString(nameIndex) else null
-    }
-    // Return the content URI string as the canonical path — apps targeting API 29+
-    // cannot resolve content:// to a filesystem path without copying the file,
-    // so the URI itself is the correct reference to pass to downstream processing.
-    return displayName?.let { "$uri  ($it)" } ?: uri.toString()
-}
 
 /** Extract just the display name from a content:// URI. */
 private fun getFileName(context: Context, uri: Uri): String? {
-    return context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-        if (it.moveToFirst()) {
-            val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (nameIndex >= 0) it.getString(nameIndex) else null
+    val cursor = context.contentResolver.query(
+        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+    ) ?: return null
+    return try {
+        if (cursor.moveToFirst()) {
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0) cursor.getString(idx) else null
         } else null
+    } finally {
+        cursor.close()
     }
 }
 
 @Composable
-actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLauncher {
-    val context = LocalContext.current
+actual fun rememberFilePicker(onFilePicked: (Document, PlatformContext?) -> Unit): FilePickerLauncher {
+    val currentContext by rememberUpdatedState(LocalContext.current)
+    val currentOnFilePicked by rememberUpdatedState(onFilePicked)
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let {
-            val path = resolveDisplayPath(context, it)
-            val fileName = getFileName(context, it) ?: it.lastPathSegment ?: "unknown"
-            println("FilePicker: selected file → $path")
+            val ctx = currentContext
+            val fileName = getFileName(ctx, it) ?: it.lastPathSegment ?: "unknown"
+            println("FilePicker: selected file → $it")
             val fileType = when {
                 fileName.lowercase().endsWith(".pdf") -> "PDF"
                 fileName.lowercase().endsWith(".docx") -> "DOCX"
                 fileName.lowercase().endsWith(".txt") -> "TXT"
                 else -> "UNKNOWN"
             }
-            val fileSize = getFileSize(context, it) ?: 0L
-            
+            val fileSize = getFileSize(ctx, it) ?: 0L
+
             val document = Document(
                 id = UUID.randomUUID().toString(),
                 name = fileName,
-                path = path,
+                path = it.toString(),  // content:// URI — needs Context to open
                 type = fileType,
                 sizeBytes = fileSize,
                 pageCount = null,
                 createdAt = System.currentTimeMillis()
             )
-            onFilePicked(document)
+            currentOnFilePicked(document, PlatformContext.wrap(ctx))
         }
     }
 
-    return remember(launcher) {
+    return remember {
         FilePickerLauncher(
             onLaunch = {
                 launcher.launch(
@@ -83,16 +78,18 @@ actual fun rememberFilePicker(onFilePicked: (Document) -> Unit): FilePickerLaunc
 }
 
 private fun getFileSize(context: Context, uri: Uri): Long? {
-    return try {
-        val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
-        cursor?.use {
-            if (it.moveToFirst()) {
-                val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
-                if (sizeIndex >= 0) it.getLong(sizeIndex) else null
-            } else null
-        }
+    val cursor = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
     } catch (e: Exception) {
-        null
+        return null
+    } ?: return null
+    return try {
+        if (cursor.moveToFirst()) {
+            val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (idx >= 0) cursor.getLong(idx) else null
+        } else null
+    } finally {
+        cursor.close()
     }
 }
 

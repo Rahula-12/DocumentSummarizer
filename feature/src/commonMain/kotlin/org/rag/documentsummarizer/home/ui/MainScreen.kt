@@ -41,11 +41,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rag.core.db.Document
+import com.rag.core.extraction.platform.Context as PlatformContext
 import documentsummarizer.feature.generated.resources.Res
 import documentsummarizer.feature.generated.resources.ic_app_logo
 import documentsummarizer.feature.generated.resources.ic_chevron_right
@@ -90,19 +92,28 @@ fun MainScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier,
     onSettingsClicked: () -> Unit = {},
-    onDocClicked: () -> Unit = {}
+    onOpenDocumentClick: () -> Unit = {},
+    onDocClicked: (Document) -> Unit = {}
 ) {
     val modelPath by viewModel.modelPath.collectAsStateWithLifecycle()
+    val embeddingModelPath by viewModel.embeddingModelPath.collectAsStateWithLifecycle()
     val docs by viewModel.documents.collectAsStateWithLifecycle()
     Scaffold(
         containerColor = Background,
         topBar = {
             MainHeader(
                 modelPath = modelPath,
+                embeddingModelPath = embeddingModelPath,
                 onSettingsClicked = onSettingsClicked,
-                onOpenDocumentClick = onDocClicked,
-                onFileSelected = {
-                    viewModel.addDocument(it)
+                onOpenDocumentClick = onOpenDocumentClick,
+                onFileSelected = { doc, platformContext ->
+                    val mimeType = when {
+                        doc.name.lowercase().endsWith(".pdf") -> "application/pdf"
+                        doc.name.lowercase().endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        doc.name.lowercase().endsWith(".txt") -> "text/plain"
+                        else -> "application/pdf"
+                    }
+                    viewModel.ingestDocument(doc, doc.path, mimeType, platformContext)
                 }
             )
         }
@@ -113,7 +124,7 @@ fun MainScreen(
                 .padding(innerPadding)
         ) {
             Spacer(Modifier.height(8.dp))
-            RecentDocumentsSection(docs,onDocClicked = onDocClicked)
+            RecentDocumentsSection(docs, onDocClicked = onDocClicked, onOpenDocumentClick = onOpenDocumentClick)
         }
     }
 }
@@ -121,14 +132,16 @@ fun MainScreen(
 @Composable
 private fun MainHeader(
     modelPath: String?,
+    embeddingModelPath: String?,
     onSettingsClicked: () -> Unit = {},
     onOpenDocumentClick: () -> Unit = {},
-    onFileSelected:(Document)-> Unit={}
+    onFileSelected: (Document, PlatformContext?) -> Unit = { _, _ -> }
 ) {
-    val filePicker = rememberFilePicker { document ->
-        onFileSelected(document)
+    val filePicker = rememberFilePicker { document, context ->
+        onFileSelected(document, context)
     }
     var showNoModelAlert by remember { mutableStateOf(false) }
+    var missingModels by remember { mutableStateOf<List<String>>(emptyList()) }
 
     Box(
         modifier = Modifier
@@ -193,7 +206,12 @@ private fun MainHeader(
             }
 
             OpenDocumentCard(onClick = {
-                if (modelPath == null) {
+                val missing = buildList {
+                    if (modelPath.isNullOrBlank()) add("Chat model")
+                    if (embeddingModelPath.isNullOrBlank()) add("Embedding model")
+                }
+                if (missing.isNotEmpty()) {
+                    missingModels = missing
                     showNoModelAlert = true
                 } else {
                     filePicker.launch()
@@ -204,6 +222,7 @@ private fun MainHeader(
 
     if (showNoModelAlert) {
         NoModelAlertDialog(
+            missingModels = missingModels,
             onDismissRequest = { showNoModelAlert = false },
             onSettingsClick = { onSettingsClicked() },
             onCancelClick = {}
@@ -214,16 +233,22 @@ private fun MainHeader(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoModelAlertDialog(
+    missingModels: List<String> = listOf("Chat model", "Embedding model"),
     onDismissRequest: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onCancelClick: () -> Unit = {}
 ) {
+    val title = if (missingModels.size > 1) "Models Not Configured" else "${missingModels.first()} Not Selected"
+    val body = buildString {
+        append("The following must be configured in Settings before opening a document:\n\n")
+        missingModels.forEach { append("• $it\n") }
+    }
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = "No LLM Selected", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(text = title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Text(
-                text = "Please select an LLM model in Settings before opening a document.",
+                text = body.trim(),
                 color = TextSecondary,
                 fontSize = 14.sp
             )
@@ -309,7 +334,11 @@ private fun OpenDocumentCard(onClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun RecentDocumentsSection(docs: List<Document>, onDocClicked: () -> Unit = {}) {
+private fun RecentDocumentsSection(
+    docs: List<Document>,
+    onDocClicked: (Document) -> Unit = {},
+    onOpenDocumentClick: () -> Unit = {}
+) {
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -342,12 +371,12 @@ private fun RecentDocumentsSection(docs: List<Document>, onDocClicked: () -> Uni
         Spacer(Modifier.height(12.dp))
 
         if (docs.isEmpty()) {
-            EmptyDocumentsState(onOpenDocumentClick = onDocClicked)
+            EmptyDocumentsState(onOpenDocumentClick = onOpenDocumentClick)
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 items(docs) { doc ->
                     DocumentRow(doc = doc, highlighted = doc == docs.first()) {
-                        onDocClicked()
+                        onDocClicked(doc)
                     }
                 }
             }
@@ -394,12 +423,12 @@ private fun EmptyDocumentsState(onOpenDocumentClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun DocumentRow(doc: Document, highlighted: Boolean,onDocClicked: () -> Unit={}) {
+private fun DocumentRow(doc: Document, highlighted: Boolean, onDocClicked: (Document) -> Unit = {}) {
     val bg = if (highlighted) Lavender else Color.Transparent
     Row(
         modifier = Modifier
             .clickable{
-                onDocClicked()
+                onDocClicked(doc)
             }
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))

@@ -15,9 +15,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val isDbInitialized by (application as DocmindApp).isDbInitialized.collectAsStateWithLifecycle()
-            if(isDbInitialized) {
-                App()
+            val app = application as DocmindApp
+            val factory by app.factory.collectAsStateWithLifecycle()
+            val isDbInitialized by app.isDbInitialized.collectAsStateWithLifecycle()
+            val currentFactory = factory
+            if (isDbInitialized && currentFactory != null) {
+                App(currentFactory)
             }
         }
     }
@@ -26,5 +29,5 @@ class MainActivity : ComponentActivity() {
 @Preview
 @Composable
 fun AppAndroidPreview() {
-    App()
+    // Preview can't construct a DatabaseDriverFactory (needs Context), show placeholder
 }

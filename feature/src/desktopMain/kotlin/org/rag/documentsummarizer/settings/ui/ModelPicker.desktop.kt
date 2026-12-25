@@ -3,6 +3,7 @@ package org.rag.documentsummarizer.settings.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -12,6 +13,9 @@ import javax.swing.filechooser.FileNameExtensionFilter
 @Composable
 actual fun rememberModelPicker(onModelPicked: (path: String) -> Unit): ModelPickerLauncher {
     val scope = rememberCoroutineScope()
+    // rememberUpdatedState ensures the launcher always calls the latest lambda,
+    // even if onModelPicked changes between recompositions.
+    val currentOnModelPicked = rememberUpdatedState(onModelPicked)
 
     return remember {
         ModelPickerLauncher(
@@ -32,9 +36,7 @@ actual fun rememberModelPicker(onModelPicked: (path: String) -> Unit): ModelPick
                     if (result == JFileChooser.APPROVE_OPTION) {
                         val path = chooser.selectedFile.absolutePath
                         println("ModelPicker: selected model → $path")
-                        withContext(Dispatchers.Main) {
-                            onModelPicked(path)
-                        }
+                        currentOnModelPicked.value(path)
                     }
                 }
             }

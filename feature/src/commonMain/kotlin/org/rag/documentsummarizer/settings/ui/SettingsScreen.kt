@@ -80,11 +80,15 @@ fun SettingsScreen(
     var showClearCacheConfirmation by remember { mutableStateOf(false) }
 
     val modelPath by settingsViewModel.modelPath.collectAsStateWithLifecycle()
+    val embeddingModelPath by settingsViewModel.embeddingModelPath.collectAsStateWithLifecycle()
     val temperature by settingsViewModel.temperature.collectAsStateWithLifecycle()
     val maxTokens by settingsViewModel.maxTokens.collectAsStateWithLifecycle()
 
     val modelPicker = rememberModelPicker { path ->
         settingsViewModel.setSelectedModel(path)
+    }
+    val embeddingModelPicker = rememberModelPicker { path ->
+        settingsViewModel.setEmbeddingModel(path)
     }
 
     Scaffold(
@@ -105,6 +109,12 @@ fun SettingsScreen(
             LanguageModelCard(
                 modelPath = modelPath,
                 onChangeClick = { modelPicker.launch() }
+            )
+
+            SettingsSectionLabel(text = "EMBEDDING MODEL")
+            EmbeddingModelCard(
+                modelPath = embeddingModelPath,
+                onChangeClick = { embeddingModelPicker.launch() }
             )
 
             SettingsSectionLabel(text = "INFERENCE")
@@ -274,6 +284,65 @@ private fun LanguageModelCard(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
         ) {
             Text(text = "Change", color = PurplePrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun EmbeddingModelCard(
+    modelPath: String?,
+    onChangeClick: () -> Unit
+) {
+    val displayPath = modelPath?.takeLast(40) ?: "No embedding model selected"
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Surface)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(WarmYellowBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(Res.drawable.ic_layers),
+                contentDescription = null,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (modelPath != null) "Embedding Model · nomic / bge" else "No embedding model",
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = displayPath,
+                color = TextSecondary,
+                fontSize = 12.sp
+            )
+        }
+        Button(
+            onClick = onChangeClick,
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = WarmYellowBg),
+            modifier = Modifier.height(34.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+        ) {
+            Text(
+                text = if (modelPath != null) "Change" else "Select",
+                color = WarmYellow,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

@@ -12,20 +12,30 @@ import com.rag.core.db.di.ServiceLocator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-fun main() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "DocumentSummarizer",
-    ) {
-        var dbInitialized by remember {
-            mutableStateOf(false)
-        }
-        LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) {
-                ServiceLocator.init(DatabaseDriverFactory())
-                dbInitialized = true
+fun main() {
+    // Force CPU-only mode for llama.cpp BEFORE any native library loads.
+    // GGML_NO_METAL=1 is the variable llama.cpp native code actually checks.
+    System.setProperty("GGML_NO_METAL", "1")
+    System.setProperty("LLAMA_NO_METAL", "1")
+
+    application {
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "DocumentSummarizer",
+        ) {
+            val factory = remember {
+                DatabaseDriverFactory()
             }
+            var dbInitialized by remember {
+                mutableStateOf(false)
+            }
+            LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) {
+                    ServiceLocator.init(factory)
+                    dbInitialized = true
+                }
+            }
+            if (dbInitialized) App(factory)
         }
-        if(dbInitialized)  App()
     }
 }
