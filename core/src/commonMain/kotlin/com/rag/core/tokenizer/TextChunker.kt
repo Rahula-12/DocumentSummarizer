@@ -11,9 +11,9 @@ package com.rag.core.tokenizer
  * @param minChunkTokens Minimum tokens for a chunk to be kept (default: 50)
  */
 data class ChunkingConfig(
-    val maxTokens: Int = 512,
-    val overlapTokens: Int = 50,
-    val minChunkTokens: Int = 50
+    val maxTokens: Int = 300,
+    val overlapTokens: Int = 35,
+    val minChunkTokens: Int = 30
 ) {
     init {
         require(maxTokens > overlapTokens) { "maxTokens must be greater than overlapTokens" }

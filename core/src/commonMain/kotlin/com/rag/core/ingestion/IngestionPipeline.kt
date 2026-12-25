@@ -57,25 +57,62 @@ class IngestionPipeline(
         doc: Document,
         extractionResult: ExtractionResult
     ): Int = withContext(Dispatchers.IO) {
+        println("═══ INGESTION START ═══ doc=${doc.name} id=${doc.id} type=${doc.type} size=${doc.sizeBytes}B")
+
+        // 1. Check extracted text
         val text = extractionResult.text
-        if (text.isBlank()) return@withContext 0
+        println("IngestionPipeline [1/6] Text extraction — length=${text.length} chars, pageCount=${extractionResult.pageCount}")
+        if (text.isBlank()) {
+            println("IngestionPipeline [1/6] ERROR: Extracted text is blank — aborting ingestion")
+            return@withContext 0
+        }
 
-        // 1. Chunk the text
+        // 2. Persist document metadata
+        println("IngestionPipeline [2/6] Persisting document metadata...")
+        docRepository.addDocument(doc)
+        println("IngestionPipeline [2/6] Document metadata saved")
+
+        // 3. Chunk the text
+        println("IngestionPipeline [3/6] Chunking text (maxTokens=${config.maxTokens}, overlap=${config.overlapTokens})...")
         val textChunks = chunker.chunk(text)
-        if (textChunks.isEmpty()) return@withContext 0
+        println("IngestionPipeline [3/6] Chunking complete — ${textChunks.size} chunks produced")
+        if (textChunks.isEmpty()) {
+            println("IngestionPipeline [3/6] ERROR: No chunks generated — aborting ingestion")
+            return@withContext 0
+        }
+        textChunks.take(3).forEachIndexed { i, c ->
+            println("IngestionPipeline [3/6]   chunk[$i] tokens≈${c.estimatedTokens} chars=${c.text.length} preview='${c.text.take(60).replace('\n', ' ')}…'")
+        }
+        if (textChunks.size > 3) println("IngestionPipeline [3/6]   … and ${textChunks.size - 3} more chunks")
 
-        // 2. Initialize embedding model from settings
-        val modelPath = settingsRepository.getModelPath()
-            .first() ?: return@withContext 0
+        // 4. Generate embeddings using the dedicated embedding model if one is configured.
+        // IMPORTANT: Never use the generation model path here — LlamaBridge is a singleton
+        // and mixing initEmbedModel + initGenerateModel causes a native SIGSEGV.
+        println("IngestionPipeline [4/6] Reading embedding model path from settings...")
+        val embeddingPath = settingsRepository.getEmbeddingModelPath().first()
+        println("IngestionPipeline [4/6] Embedding model path: ${embeddingPath ?: "<not set>"}")
 
-        val initialized = embeddingService.init(modelPath)
-        if (!initialized) return@withContext 0
+        val embeddings: List<FloatArray?> = if (!embeddingPath.isNullOrBlank()) {
+            println("IngestionPipeline [4/6] Initializing embedding model...")
+            val initialized = embeddingService.init(embeddingPath)
+            println("IngestionPipeline [4/6] Embedding model init result: $initialized")
+            if (initialized) {
+                println("IngestionPipeline [4/6] Generating embeddings for ${textChunks.size} chunks...")
+                val embs = embeddingService.embedBatch(textChunks.map { it.text })
+                val withEmbedding = embs.count { it != null }
+                println("IngestionPipeline [4/6] Embedding complete — $withEmbedding/${textChunks.size} chunks have embeddings")
+                embs
+            } else {
+                println("IngestionPipeline [4/6] WARNING: Embedding model failed to initialise — storing chunks without embeddings")
+                textChunks.map { null }
+            }
+        } else {
+            println("IngestionPipeline [4/6] No embedding model configured — storing chunks without embeddings")
+            textChunks.map { null }
+        }
 
-        // 3. Generate embeddings for each chunk
-        val chunkTexts = textChunks.map { it.text }
-        val embeddings = embeddingService.embedBatch(chunkTexts)
-
-        // 4. Build Document_chunk records
+        // 5. Build Document_chunk records
+        println("IngestionPipeline [5/6] Building Document_chunk records...")
         val now = System.currentTimeMillis()
         val docChunks = textChunks.mapIndexed { index, tc ->
             val embeddingBytes = embeddings[index]?.let { floatArrayToByteArray(it) }
@@ -91,10 +128,15 @@ class IngestionPipeline(
                 createdAt = now
             )
         }
+        val withEmbedCount = docChunks.count { it.embedding != null }
+        println("IngestionPipeline [5/6] ${docChunks.size} records built ($withEmbedCount with embeddings, ${docChunks.size - withEmbedCount} without)")
 
-        // 5. Persist chunks
+        // 6. Persist chunks
+        println("IngestionPipeline [6/6] Persisting chunks to DB...")
         chunkRepository.addChunks(docChunks)
+        println("IngestionPipeline [6/6] Chunks persisted successfully")
 
+        println("═══ INGESTION COMPLETE ═══ doc=${doc.name} totalChunks=${docChunks.size}")
         docChunks.size
     }
 
@@ -114,7 +156,9 @@ class IngestionPipeline(
         mimeType: String,
         context: com.rag.core.extraction.platform.Context? = null
     ): Int {
+        println("IngestionPipeline: ingestFromUri — uri=$uri mimeType=$mimeType")
         val extractionResult = textExtractor.extractText(uri, mimeType, context)
+        println("IngestionPipeline: Text extraction done — text=${extractionResult.text.length} chars pageCount=${extractionResult.pageCount}")
         return ingestDocument(doc, extractionResult)
     }
 

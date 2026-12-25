@@ -61,56 +61,75 @@ expect fun createGenerationService(): GenerationService
 
 /**
  * Prompt template for RAG.
+ *
+ * IMPORTANT: LlamaBridge (llamatik) automatically applies the model's chat template
+ * from the GGUF metadata via applyChatTemplate. Do NOT add any template tokens here
+ * (<start_of_turn>, <|im_start|>, [INST], etc.) — they will be double-wrapped and
+ * appear literally in the output.
+ *
+ * [buildMessages] returns structured role/content pairs for use with applyChatTemplate.
+ * [buildPrompt] returns a flat fallback string for platforms that don't support it.
  */
 object RagPromptTemplate {
 
-    /** System instruction for RAG behavior. */
-    const val SYSTEM_PROMPT =
+    private const val SYSTEM_INSTRUCTION =
         "You are a helpful assistant. Answer the user's question using ONLY the provided context. " +
-        "If the context doesn't contain enough information, say you don't know. " +
+        "If the context does not contain enough information, say you don't know. " +
         "Do not make up information. Be concise and accurate."
 
     /**
-     * Builds a RAG prompt from retrieved chunks and a user query.
-     *
-     * @param results Retrieved chunks with scores
-     * @param query User's question
-     * @return Formatted prompt ready for the LLM
+     * Builds structured chat messages (role → content) for use with applyChatTemplate.
+     * Passes system instruction and user content as separate roles so the model receives
+     * them in distinct chat turns, correctly formatted for its architecture.
      */
-    fun buildPrompt(results: List<RetrievalResult>, query: String): String {
-        if (results.isEmpty()) {
-            return buildPromptEmpty(query)
+    fun buildMessages(results: List<RetrievalResult>, query: String): List<Pair<String, String>> {
+        val contextBlock = if (results.isEmpty()) {
+            "No relevant documents found."
+        } else {
+            results.mapIndexed { idx, r -> "[Source ${idx + 1}] ${r.chunk.text}" }
+                .joinToString("\n\n")
         }
 
-        val context = results
-            .mapIndexed { idx, r ->
-                "[Source ${idx + 1}] ${r.chunk.text}"
-            }
-            .joinToString("\n\n")
+        println("RagPromptTemplate: contextChunks=${results.size} queryLen=${query.length}")
+        println("RagPromptTemplate: context preview=${contextBlock.take(200).replace('\n', '↵')}")
 
-        return """
-            $SYSTEM_PROMPT
+        val userContent = buildString {
+            appendLine("Context:")
+            appendLine(contextBlock)
+            appendLine()
+            append("Question: ")
+            append(query)
+        }
 
-            Context:
-            $context
-
-            Question: $query
-
-            Answer:""".trimIndent()
+        return listOf(
+            "system" to SYSTEM_INSTRUCTION,
+            "user"   to userContent,
+        )
     }
 
     /**
-     * Builds a prompt when no relevant context was found.
+     * Fallback flat-string prompt for callers that pass a pre-built string,
+     * or for platforms where applyChatTemplate is unavailable.
      */
-    fun buildPromptEmpty(query: String): String {
-        return """
-            $SYSTEM_PROMPT
+    fun buildPrompt(results: List<RetrievalResult>, query: String): String {
+        val contextBlock = if (results.isEmpty()) {
+            "No relevant documents found."
+        } else {
+            results.mapIndexed { idx, r -> "[Source ${idx + 1}] ${r.chunk.text}" }
+                .joinToString("\n\n")
+        }
 
-            Context: No relevant documents found.
+        println("RagPromptTemplate: contextChunks=${results.size} queryLen=${query.length}")
+        println("RagPromptTemplate: context preview=${contextBlock.take(200).replace('\n', '↵')}")
 
-            Question: $query
-
-            Answer: I don't have enough information to answer this question based on the available documents.
-            """.trimIndent()
+        return buildString {
+            appendLine(SYSTEM_INSTRUCTION)
+            appendLine()
+            appendLine("Context:")
+            appendLine(contextBlock)
+            appendLine()
+            append("Question: ")
+            append(query)
+        }
     }
 }

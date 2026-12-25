@@ -52,7 +52,7 @@ class RagPipeline(
      */
     suspend fun query(
         query: String,
-        topK: Int = 5,
+        topK: Int = 3,
         minScore: Double = 0.3,
         temperature: Double = 0.5,
         maxTokens: Int = 2048
@@ -83,7 +83,7 @@ class RagPipeline(
     suspend fun queryDocument(
         query: String,
         documentId: String,
-        topK: Int = 5,
+        topK: Int = 3,
         minScore: Double = 0.3,
         temperature: Double = 0.5,
         maxTokens: Int = 2048
@@ -97,6 +97,7 @@ class RagPipeline(
             minScore = minScore
         )
         val prompt = RagPromptTemplate.buildPrompt(results, query)
+        println("Prompt is $prompt")
         generationService.generate(prompt, temperature, maxTokens)
     }
 
@@ -106,7 +107,7 @@ class RagPipeline(
      */
     suspend fun queryStream(
         query: String,
-        topK: Int = 5,
+        topK: Int = 3,
         minScore: Double = 0.3,
         temperature: Double = 0.5,
         maxTokens: Int = 2048
@@ -124,14 +125,59 @@ class RagPipeline(
     }
 
     /**
-     * Initializes both embedding and generation models from settings.
-     * Should be called on app startup or when model changes.
+     * Streaming query scoped to a specific document.
+     * Retrieves only from the given document's chunks, then streams generation.
      */
-    suspend fun initializeModels(modelPath: String): Boolean = withContext(Dispatchers.IO) {
-        val embInit = embeddingService.init(modelPath)
-        val genInit = generationService.init(modelPath)
-        embInit && genInit
+    suspend fun queryDocumentStream(
+        query: String,
+        documentId: String,
+        topK: Int = 3,
+        minScore: Double = 0.3,
+        temperature: Double = 0.5,
+        maxTokens: Int = 2048
+    ): Flow<String> {
+        println("═══ QUERY START ═══ docId=$documentId query='${query.take(80)}' topK=$topK minScore=$minScore temp=$temperature maxTokens=$maxTokens")
+
+        println("RagPipeline [1/3] Retrieval...")
+        val results = retrievalService.retrieveInDocument(
+            query = query,
+            documentId = documentId,
+            embeddingService = embeddingService,
+            db = db,
+            topK = topK,
+            minScore = minScore
+        )
+        println("RagPipeline [1/3] Retrieval complete — ${results.size} chunks retrieved")
+
+        println("RagPipeline [2/3] Building prompt...")
+        val prompt = RagPromptTemplate.buildPrompt(results, query)
+        println("RagPipeline [2/3] Prompt built — length=${prompt.length} chars, contextChunks=${results.size}")
+        println("RagPipeline [2/3] Prompt preview:\n${prompt}")
+
+        println("RagPipeline [3/3] Starting generation stream...")
+        return generationService.generateStream(prompt, temperature, maxTokens)
     }
+
+    /**
+     * Initializes only the generation (chat) model.
+     * Must be called with the chat model path (e.g. llama-3.2.gguf).
+     */
+    suspend fun initializeGenerationModel(modelPath: String): Boolean = withContext(Dispatchers.Default) {
+        generationService.init(modelPath)
+    }
+
+    /**
+     * Initializes only the embedding model.
+     * Must be called with a dedicated embedding model path (e.g. nomic-embed-text.gguf).
+     * Never pass the chat/generation model path here — LlamaBridge is a singleton and
+     * mixing modes causes a native SIGSEGV.
+     */
+    suspend fun initializeEmbeddingModel(embeddingModelPath: String): Boolean = withContext(Dispatchers.IO) {
+        embeddingService.init(embeddingModelPath)
+    }
+
+    /** Legacy helper kept for compatibility — only inits generation. */
+    suspend fun initializeModels(modelPath: String): Boolean = initializeGenerationModel(modelPath)
 
     /**
      * Shuts down both embedding and generation models.
