@@ -14,10 +14,16 @@ class DocumentRepository(private val db: AppDatabase) {
             .asFlow().mapToList(Dispatchers.IO)
 
     suspend fun addDocument(doc: Document) = withContext(Dispatchers.IO) {
+        println("DocumentRepository: Inserting document ${doc.id} (${doc.name})")
         db.documentQueries.insertDocument(
             doc.id, doc.name, doc.path, doc.type,
             doc.sizeBytes, doc.pageCount, doc.createdAt
         )
+        println("DocumentRepository: Document inserted")
+    }
+
+    suspend fun getDocumentById(id: String): Document? = withContext(Dispatchers.IO) {
+        db.documentQueries.selectDocumentById(id).executeAsOneOrNull()
     }
 }
 
@@ -67,14 +73,26 @@ class ChatRepository(private val db: AppDatabase) {
         withContext(Dispatchers.IO) {
             db.messageQueries.insertMessage(documentId, role, content, System.currentTimeMillis())
         }
+
+    suspend fun deleteMessagesForDocument(documentId: String) = withContext(Dispatchers.IO) {
+        db.messageQueries.deleteMessagesForDocument(documentId)
+    }
 }
 class SettingsRepository(private val db: AppDatabase) {
     fun getModelPath(): Flow<String?> {
         return db.appSettingsQueries.selectModelSettings().asFlow().map {
-            val result=it.executeAsOne().selectedModelPath
+            val result = it.executeAsOne().selectedModelPath
             println("Model selected: $result")
             result
-        }
+        }.flowOn(Dispatchers.IO)
+    }
+
+    fun getEmbeddingModelPath(): Flow<String?> {
+        return db.appSettingsQueries.selectModelSettings().asFlow().map {
+            val result = it.executeAsOne().embeddingModelPath
+            println("Embedding model selected: $result")
+            result
+        }.flowOn(Dispatchers.IO)
     }
 
     fun getTemperature(): Flow<Double> {
@@ -87,6 +105,10 @@ class SettingsRepository(private val db: AppDatabase) {
 
     suspend fun setSelectedModel(modelPath: String) = withContext(Dispatchers.IO) {
         db.appSettingsQueries.updateModelPath(modelPath)
+    }
+
+    suspend fun setEmbeddingModelPath(modelPath: String) = withContext(Dispatchers.IO) {
+        db.appSettingsQueries.updateEmbeddingModelPath(modelPath)
     }
 
     suspend fun updateTemperature(temperature: Double) = withContext(Dispatchers.IO) {

@@ -1,17 +1,21 @@
 CREATE TABLE app_settings (
-    id                 INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
-    selectedModelPath  TEXT,                              -- absolute path to .gguf
-    temperature        REAL    NOT NULL DEFAULT 0.5,     -- range 0.0–1.0
-    maximum_tokens     INTEGER NOT NULL DEFAULT 2048     -- recommended upper limit: 4096
+    id                     INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+    selectedModelPath      TEXT,                              -- absolute path to .gguf (for generation)
+    embeddingModelPath     TEXT,                              -- absolute path to .gguf (for embeddings)
+    temperature            REAL    NOT NULL DEFAULT 0.5,      -- range 0.0–1.0
+    maximum_tokens         INTEGER NOT NULL DEFAULT 2048      -- recommended upper limit: 4096
 );
-INSERT OR IGNORE INTO app_settings(id, selectedModelPath, temperature, maximum_tokens)
-VALUES (0, NULL, 0.5, 2048);
+INSERT OR IGNORE INTO app_settings(id, selectedModelPath, embeddingModelPath, temperature, maximum_tokens)
+VALUES (0, NULL, NULL, 0.5, 2048);
 
 selectModelSettings:
-SELECT selectedModelPath, temperature, maximum_tokens FROM app_settings WHERE id = 0;
+SELECT selectedModelPath, embeddingModelPath, temperature, maximum_tokens FROM app_settings WHERE id = 0;
 
 updateModelPath:
 UPDATE app_settings SET selectedModelPath = ? WHERE id = 0;
+
+updateEmbeddingModelPath:
+UPDATE app_settings SET embeddingModelPath = ? WHERE id = 0;
 
 updateTemperature:
 UPDATE app_settings SET temperature = ? WHERE id = 0;
