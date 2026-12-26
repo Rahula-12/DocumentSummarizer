@@ -52,8 +52,6 @@ Pre-built binaries are available on the [Releases](../../releases) page:
 | :---: | :---: | :---: |
 | <img src="android-home.png" width="240" alt="Android Home" /> | <img src="android-chat.png" width="240" alt="Android Chat" /> | <img src="android-settings.png" width="240" alt="Android Settings" /> |
 
-*(Add your screenshots under `docs/screenshots/` or update the image paths above.)*
-
 ---
 
 ## Architecture
