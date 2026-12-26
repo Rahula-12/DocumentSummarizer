@@ -44,13 +44,13 @@ Pre-built binaries are available on the [Releases](../../releases) page:
 
 | Home & Document Library | RAG Chat | Settings |
 | :---: | :---: | :---: |
-| ![Desktop Home](docs/screenshots/desktop-home.png) | ![Desktop Chat](docs/screenshots/desktop-chat.png) | ![Desktop Settings](docs/screenshots/desktop-settings.png) |
+| ![Desktop Home](desktop-home.png) | ![Desktop Chat](desktop-chat.png) | ![Desktop Settings](desktop-settings.png) |
 
 ### Android
 
 | Home & Document Library | RAG Chat | Settings |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/android-home.png" width="240" alt="Android Home" /> | <img src="docs/screenshots/android-chat.png" width="240" alt="Android Chat" /> | <img src="docs/screenshots/android-settings.png" width="240" alt="Android Settings" /> |
+| <img src="android-home.png" width="240" alt="Android Home" /> | <img src="android-chat.png" width="240" alt="Android Chat" /> | <img src="android-settings.png" width="240" alt="Android Settings" /> |
 
 *(Add your screenshots under `docs/screenshots/` or update the image paths above.)*
 
