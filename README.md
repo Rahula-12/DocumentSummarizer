@@ -31,8 +31,8 @@ Pre-built binaries are available on the [Releases](../../releases) page:
 
 | Platform | Package | Size | Notes |
 | --- | --- | --- | --- |
-| **macOS (Desktop)** | [`DocumentSummarizer.dmg`](../../releases/latest) | `142 MB` | Bundled JVM runtime |
-| **Android** | [`app-debug.apk`](https://github.com/Rahula-12/DocumentSummarizer/releases/download/v1.0.0/androidApp-release.apk) | `—` | Min SDK 26 (Android 8.0+) |
+| **macOS (Desktop)** | [`DocumentSummarizer.dmg`](https://github.com/Rahula-12/DocumentSummarizer/releases/download/v1.0.0-dmg/org.rag.documentsummarizer-1.0.0.dmg) | `142 MB` | Bundled JVM runtime |
+| **Android** | [`app-debug.apk`](https://github.com/Rahula-12/DocumentSummarizer/releases/download/v1.0.0/androidApp-release.apk) | `159 MB` | Min SDK 26 (Android 8.0+) |
 
 > **Setup after installing:** Open **Settings** in the app and select a local `.gguf` chat model (e.g., Llama 3.2, Qwen, Gemma) and optionally an embedding `.gguf` model (e.g., `nomic-embed-text`).
 
