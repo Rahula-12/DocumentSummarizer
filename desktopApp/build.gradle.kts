@@ -25,7 +25,11 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "org.rag.documentsummarizer"
             packageVersion = "1.0.0"
-            modules("java.sql")
+            modules("java.sql", "java.naming")
+        }
+
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("proguard-rules.pro"))
         }
     }
 }

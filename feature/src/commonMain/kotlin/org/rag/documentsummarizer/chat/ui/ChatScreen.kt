@@ -1,5 +1,6 @@
 package org.rag.documentsummarizer.chat.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,6 +32,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +66,7 @@ import documentsummarizer.feature.generated.resources.ic_chevron_left
 import documentsummarizer.feature.generated.resources.ic_document
 import documentsummarizer.feature.generated.resources.ic_more_horizontal
 import documentsummarizer.feature.generated.resources.ic_send
+import kotlinx.coroutines.flow.merge
 import org.jetbrains.compose.resources.painterResource
 import org.rag.documentsummarizer.topBarPaddingTop
 import theme.Background
@@ -75,7 +82,8 @@ import theme.TextSecondary
 fun ChatScreen(
     ragViewModel: RagViewModel,
     modifier: Modifier = Modifier,
-    onBackPressed: () -> Unit = {}
+    onBackPressed: () -> Unit = {},
+    onMenuItemSelected:(Int)->Unit={}
 ) {
     val listState = rememberLazyListState()
     val messages by ragViewModel.messages.collectAsState()
@@ -99,7 +107,7 @@ fun ChatScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar = { ChatTopBar(onBackPressed) },
+        topBar = { ChatTopBar(onBackPressed,onMenuItemSelected) },
         bottomBar = { ChatInputBar(inputText, ragViewModel, inputBlocked) }
     ) { innerPadding ->
         Box(
@@ -239,7 +247,10 @@ private fun ModelLoadingOverlay(loadFailed: Boolean = false) {
 // ── Top bar ──────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ChatTopBar(onBackPressed: () -> Unit = {}) {
+private fun ChatTopBar(onBackPressed: () -> Unit = {},onMenuItemSelected: (Int) -> Unit={}) {
+    val isMenuShown = rememberSaveable {
+        mutableStateOf(false)
+    }
     Column {
         Row(
             modifier = Modifier
@@ -283,16 +294,36 @@ private fun ChatTopBar(onBackPressed: () -> Unit = {}) {
             // More menu
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.Transparent),
+                    .wrapContentSize()
+                    .background(Surface),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(Res.drawable.ic_more_horizontal),
-                    contentDescription = "More",
-                    modifier = Modifier.size(20.dp)
-                )
+                    Image(
+                        painter = painterResource(Res.drawable.ic_more_horizontal),
+                        contentDescription = "More",
+                        modifier = Modifier.size(20.dp).clickable{
+                            isMenuShown.value=!isMenuShown.value
+                        }
+                    )
+                DropdownMenu(
+                    expanded = isMenuShown.value,
+                    onDismissRequest = { isMenuShown.value = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Home") },
+                        onClick = {
+                            onMenuItemSelected(0)
+                            isMenuShown.value = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        onClick = {
+                            onMenuItemSelected(1)
+                            isMenuShown.value = false
+                        }
+                    )
+                }
             }
         }
         HorizontalDivider(color = Border, thickness = 0.5.dp)

@@ -97,7 +97,16 @@ fun App(factory: DatabaseDriverFactory) {
             composable(Screen.Chat.name) {
                 ChatScreen(
                     ragViewModel = ragViewModel,
-                    onBackPressed = { navController.popBackStack() }
+                    onBackPressed = { navController.popBackStack() },
+                    onMenuItemSelected = {index->
+                        when(index) {
+                            0-> {
+                                navController.popBackStack()
+                                navController.navigate(Screen.Main.name)
+                            }
+                            1->navController.navigate(Screen.Settings.name)
+                        }
+                    }
                 )
             }
             composable(Screen.Settings.name) {
